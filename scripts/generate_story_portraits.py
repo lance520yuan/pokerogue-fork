@@ -1,11 +1,11 @@
-"""Draw small, editable pixel portraits for the story-route heroines.
+"""Generate battle sprites and full-body pixel portraits from character artwork.
 
 Run: python3 scripts/generate_story_portraits.py
 """
 
 import json
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "story-art" / "trainer"
@@ -26,28 +26,42 @@ HEROES = [
 ]
 
 
-def draw_portrait(hero):
-    name = hero[0]
+def pixelize(image, width, colors, pixel_size):
+    height = round(image.height * width / image.width)
+    reduced = image.resize((width, height), Image.Resampling.LANCZOS)
+    alpha = reduced.getchannel("A").point(lambda value: 255 if value >= 125 else 0)
+    opaque = Image.new("RGB", reduced.size, "#20283c")
+    opaque.paste(reduced, mask=alpha)
+    opaque = ImageEnhance.Contrast(opaque).enhance(1.12)
+    reduced = opaque.quantize(colors=colors, dither=Image.Dither.NONE).convert("RGBA")
+    reduced.putalpha(alpha)
+    outline = Image.new("RGBA", reduced.size, "#19202d")
+    outline.putalpha(alpha.filter(ImageFilter.MaxFilter(3)))
+    outline.alpha_composite(reduced)
+    return outline.resize((width * pixel_size, height * pixel_size), Image.Resampling.NEAREST)
+
+
+def get_source_portrait(name):
     portraits = ROOT / "story-art" / "portraits"
     source = portraits / f"{name}_masters.png"
     if not source.exists():
         source = portraits / f"{name}_anime.png"
-    if source.exists():
-        original = Image.open(source).convert("RGBA")
-        bounds = original.getbbox()
-        if bounds:
-            original = original.crop(bounds)
-        # The battle trainer sprite is 80 pixels high: frame the upper body
-        # rather than shrinking a full-body illustration to an unreadable size.
-        upper = original.crop((0, 0, original.width, round(original.height * 0.55)))
-        upper.thumbnail((76, 78), Image.Resampling.LANCZOS)
-        alpha = upper.getchannel("A")
-        opaque = Image.new("RGB", upper.size, "#20283c")
-        opaque.paste(upper, mask=alpha)
-        upper = opaque.quantize(colors=48, dither=Image.Dither.NONE).convert("RGBA")
-        upper.putalpha(alpha.point(lambda value: 255 if value >= 125 else 0))
+    if not source.exists():
+        return None
+    original = Image.open(source).convert("RGBA")
+    bounds = original.getbbox()
+    return original.crop(bounds) if bounds else original
+
+
+def draw_portrait(hero):
+    name = hero[0]
+    original = get_source_portrait(name)
+    if original is not None:
+        upper = original.crop((0, 0, original.width, round(original.height * 0.48)))
+        reduced = pixelize(upper, 40, 24, 2)
+        reduced.thumbnail((80, 80), Image.Resampling.NEAREST)
         framed = Image.new("RGBA", (80, 80))
-        framed.alpha_composite(upper, ((80 - upper.width) // 2, 80 - upper.height))
+        framed.alpha_composite(reduced, ((80 - reduced.width) // 2, 80 - reduced.height))
         return framed
 
     name, hair, outfit, accent, skin, style, hat, detail = hero
@@ -160,6 +174,9 @@ def main():
     for i, hero in enumerate(HEROES):
         name = hero[0]
         portrait = draw_portrait(hero)
+        original = get_source_portrait(name)
+        if original is not None:
+            pixelize(original, 72, 20, 4).save(ROOT / "story-art" / "portraits" / f"{name}_pixel.png")
         write_atlas(name, portrait)
         x, y = 16 + (i % 5) * 220, 18 + (i // 5) * 220
         d.rounded_rectangle((x, y, x + 200, y + 196), radius=14, fill="#293047", outline="#7886aa", width=2)
@@ -167,6 +184,22 @@ def main():
         sheet.paste(portrait.resize((136, 136), Image.Resampling.NEAREST), (x + 32, y + 15), portrait.resize((136, 136), Image.Resampling.NEAREST))
         d.text((x + 17, y + 161), name.upper(), font=font, fill="#e9eef9")
     sheet.save(ROOT / "story-art" / "protagonists.png")
+
+    roster = Image.new("RGBA", (1280, 920), "#ffffff")
+    pen = ImageDraw.Draw(roster)
+    title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 20)
+    label_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 14)
+    pen.text((40, 39), "Ten story companions  /  pixel art pass", font=title_font, fill="#000000")
+    for index, hero in enumerate(HEROES):
+        name = hero[0]
+        x = 40 + (index % 5) * 244
+        y = 102 + (index // 5) * 400
+        pen.rectangle((x, y, x + 218, y + 354), outline="#dddddd", width=1)
+        pen.text((x + 12, y + 12), name.title(), font=label_font, fill="#000000")
+        portrait = Image.open(ROOT / "story-art" / "portraits" / f"{name}_pixel.png").convert("RGBA")
+        portrait.thumbnail((204, 305), Image.Resampling.NEAREST)
+        roster.alpha_composite(portrait, (x + (218 - portrait.width) // 2, y + 346 - portrait.height))
+    roster.convert("RGB").save(ROOT / "story-art" / "heroine_pixel_roster.png")
 
 
 if __name__ == "__main__":

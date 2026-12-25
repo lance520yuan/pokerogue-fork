@@ -105,7 +105,7 @@ const tutorialHandlers = {
  */
 export async function handleTutorial(tutorial: Tutorial): Promise<boolean> {
   if (!activeOverrides.BYPASS_TUTORIAL_SKIP_OVERRIDE) {
-    if (!settings.general.enableTutorials) {
+    if (!(globalScene.gameMode?.storyTutorialEnabled ?? settings.general.enableTutorials)) {
       return false;
     }
 

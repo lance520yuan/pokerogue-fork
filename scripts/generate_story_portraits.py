@@ -27,6 +27,26 @@ HEROES = [
 
 
 def draw_portrait(hero):
+    name = hero[0]
+    source = ROOT / "story-art" / "portraits" / f"{name}_masters.png"
+    if source.exists():
+        original = Image.open(source).convert("RGBA")
+        bounds = original.getbbox()
+        if bounds:
+            original = original.crop(bounds)
+        # The battle trainer sprite is 80 pixels high: frame the upper body
+        # rather than shrinking a full-body illustration to an unreadable size.
+        upper = original.crop((0, 0, original.width, round(original.height * 0.55)))
+        upper.thumbnail((76, 78), Image.Resampling.LANCZOS)
+        alpha = upper.getchannel("A")
+        opaque = Image.new("RGB", upper.size, "#20283c")
+        opaque.paste(upper, mask=alpha)
+        upper = opaque.quantize(colors=48, dither=Image.Dither.NONE).convert("RGBA")
+        upper.putalpha(alpha.point(lambda value: 255 if value >= 125 else 0))
+        framed = Image.new("RGBA", (80, 80))
+        framed.alpha_composite(upper, ((80 - upper.width) // 2, 80 - upper.height))
+        return framed
+
     name, hair, outfit, accent, skin, style, hat, detail = hero
     image = Image.new("RGBA", (40, 40))
     d = ImageDraw.Draw(image)

@@ -70,7 +70,7 @@ import type { SpeciesFormChange } from "#data/pokemon-forms";
 import type { PokemonSpeciesForm } from "#data/pokemon-species";
 import { PokemonSpecies } from "#data/pokemon-species";
 import { getRandomStatus, getStatusEffectHealText, getStatusEffectOverlapText, Status } from "#data/status-effect";
-import { isTwoStageStoryBoss } from "#data/story-routes";
+import { getStoryBossPhaseCount, isTwoStageStoryBoss } from "#data/story-routes";
 import { getTerrainBlockMessage, TerrainType } from "#data/terrain";
 import type { TypeDamageMultiplier } from "#data/type";
 import { getTypeDamageMultiplier, getTypeRgb } from "#data/type";
@@ -6673,6 +6673,7 @@ export class EnemyPokemon extends Pokemon {
   public aiType: AiType;
   public bossSegments: number;
   public bossSegmentIndex: number;
+  public storyBossPhase: number;
   public initialTeamIndex: number;
   /** To indicate if the instance was populated with a dataSource -> e.g. loaded & populated from session data */
   public readonly isPopulatedFromDataSource: boolean;
@@ -6703,6 +6704,7 @@ export class EnemyPokemon extends Pokemon {
 
     this.trainerSlot = trainerSlot;
     this.initialTeamIndex = globalScene.currentBattle?.enemyParty.length ?? 0;
+    this.storyBossPhase = dataSource?.storyBossPhase ?? 0;
     this.isPopulatedFromDataSource = !!dataSource; // if a dataSource is provided, then it was populated from dataSource
     if (boss) {
       this.setBoss(boss, dataSource?.bossSegments);
@@ -7269,7 +7271,7 @@ export class EnemyPokemon extends Pokemon {
     if (
       globalScene.currentBattle.isClassicFinalBoss
       && isTwoStageStoryBoss(this.species.speciesId)
-      && this.formIndex === 0
+      && this.storyBossPhase < getStoryBossPhaseCount(this.species.speciesId) - 1
       && this.bossSegmentIndex < 1
     ) {
       damage = Math.min(damage, this.hp - 1);
@@ -7294,7 +7296,7 @@ export class EnemyPokemon extends Pokemon {
     if (
       globalScene.currentBattle.isClassicFinalBoss
       && isTwoStageStoryBoss(this.species.speciesId)
-      && !this.formIndex
+      && this.storyBossPhase < getStoryBossPhaseCount(this.species.speciesId) - 1
     ) {
       return 1;
     }

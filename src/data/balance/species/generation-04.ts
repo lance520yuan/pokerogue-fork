@@ -4,6 +4,7 @@ import { GrowthRate } from "#data/exp";
 import {
   SpeciesFormChangeActiveTrigger,
   SpeciesFormChangeItemTrigger,
+  SpeciesFormChangeManualTrigger,
   SpeciesFormChangeRevertWeatherFormTrigger,
   SpeciesFormChangeWeatherTrigger,
 } from "#data/form-change-triggers";
@@ -10097,6 +10098,12 @@ export function initGenerationFour(): SpeciesDataMapConfig {
         speciesId: SpeciesId.GIRATINA,
         preFormKey: "altered",
         evoFormKey: SpeciesFormKey.ORIGIN,
+        trigger: new SpeciesFormChangeManualTrigger(),
+      }),
+      new SpeciesFormChange({
+        speciesId: SpeciesId.GIRATINA,
+        preFormKey: "altered",
+        evoFormKey: SpeciesFormKey.ORIGIN,
         trigger: new SpeciesFormChangeItemTrigger(FormChangeItem.GRISEOUS_CORE),
         conditions: [],
       }),
@@ -10636,6 +10643,12 @@ export function initGenerationFour(): SpeciesDataMapConfig {
     starterCost: 7,
     evolutions: [],
     formChanges: [
+      new SpeciesFormChange({
+        speciesId: SpeciesId.DARKRAI,
+        preFormKey: "",
+        evoFormKey: SpeciesFormKey.MEGA,
+        trigger: new SpeciesFormChangeManualTrigger(),
+      }),
       new SpeciesFormChange({
         speciesId: SpeciesId.DARKRAI,
         preFormKey: "",

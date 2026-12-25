@@ -7,7 +7,7 @@ import type { SpeciesFormChange } from "#data/pokemon-forms";
 import { isTwoStageStoryBoss } from "#data/story-routes";
 import { getTypeRgb } from "#data/type";
 import { BattlerTagType } from "#enums/battler-tag-type";
-import type { Pokemon } from "#field/pokemon";
+import { EnemyPokemon, type Pokemon } from "#field/pokemon";
 import { BattlePhase } from "#phases/battle-phase";
 import { mirrorAnimationFrames, playTween } from "#utils/anim-utils";
 import Phaser from "phaser";
@@ -222,24 +222,11 @@ export class QuietFormChangePhase extends BattlePhase {
     // TODO: This eternatus boss fight code should almost certainly go in its own subclass phase
     if (
       globalScene.currentBattle.isClassicFinalBoss
-      && pokemon.isEnemy()
+      && pokemon instanceof EnemyPokemon
       && isTwoStageStoryBoss(pokemon.species.speciesId)
+      && pokemon.storyBossPhase > 0
     ) {
-      audioManager.playBgm();
-      globalScene.phaseManager.unshiftNew(
-        "PokemonHealPhase", //
-        pokemon.getBattlerIndex(),
-        pokemon.getMaxHp(),
-        { showFullHpMessage: false, healStatus: true, fullRestorePP: true },
-      );
-      // TODO: Use or create a helper function to remove all tags on a Pokemon
-      pokemon.findAndRemoveTags(() => true);
-      pokemon.bossSegments = 5;
-      pokemon.bossSegmentIndex = 4;
-      pokemon.initBattleInfo();
-      pokemon.cry();
-
-      globalScene.phaseManager.cancelMove(p => p.pokemon === pokemon);
+      globalScene.restoreStoryBossPhase(pokemon);
     }
 
     super.end();

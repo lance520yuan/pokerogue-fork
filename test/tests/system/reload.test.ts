@@ -1,4 +1,5 @@
 import { pokerogueApi } from "#api/api";
+import { storyRoutes } from "#data/story-routes";
 import { BiomeId } from "#enums/biome-id";
 import { Button } from "#enums/buttons";
 import { GameModes } from "#enums/game-modes";
@@ -28,6 +29,16 @@ describe("Reload", () => {
       playerCount: -1,
     });
     vi.spyOn(pokerogueApi.daily, "getSeed").mockResolvedValue("test-seed");
+  });
+
+  it("retains the chosen story route and tutorial preference after reload", async () => {
+    await game.classicMode.startBattle(SpeciesId.FEEBAS);
+    game.scene.gameMode.storyRouteKey = "memory";
+    game.scene.gameMode.storyTutorialEnabled = false;
+    await game.scene.gameData.saveAll(true);
+    await game.reload.reloadSession();
+    expect(game.scene.gameMode.getStoryRoute()).toBe(storyRoutes[4]);
+    expect(game.scene.gameMode.storyTutorialEnabled).toBe(false);
   });
 
   it("should not have RNG inconsistencies in a Classic run", async () => {

@@ -45,6 +45,8 @@ export class GameMode implements GameModeConfig {
   public isEndless: boolean;
   public isDaily: boolean;
   public dailyConfig?: CustomDailyRunConfig | undefined;
+  public storyRouteKey: StoryRoute["key"] | undefined;
+  public storyTutorialEnabled: boolean | undefined;
   public hasTrainers: boolean;
   public hasNoShop: boolean;
   public hasShortBiomes: boolean;
@@ -269,6 +271,10 @@ export class GameMode implements GameModeConfig {
   getStoryRoute(): StoryRoute | null {
     if (!this.isClassic) {
       return null;
+    }
+    const chosen = storyRoutes.find(route => route.key === this.storyRouteKey);
+    if (chosen) {
+      return chosen;
     }
     if (import.meta.env.DEV && typeof window !== "undefined") {
       const requested = new URLSearchParams(window.location.search).get("storyRoute");

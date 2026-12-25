@@ -1,7 +1,7 @@
 import { EVOLVE_MOVE, RELEARN_MOVE } from "#app/constants";
 import { EvoCondKey, EvolutionItem, SpeciesEvolution, SpeciesFormEvolution } from "#balance/pokemon-evolutions";
 import { GrowthRate } from "#data/exp";
-import { SpeciesFormChangeItemTrigger } from "#data/form-change-triggers";
+import { SpeciesFormChangeItemTrigger, SpeciesFormChangeManualTrigger } from "#data/form-change-triggers";
 import { SpeciesFormChange } from "#data/pokemon-forms";
 import { PokemonForm, PokemonSpecies } from "#data/pokemon-species";
 import { AbilityId } from "#enums/ability-id";
@@ -15608,6 +15608,20 @@ export function initGenerationOne(): SpeciesDataMapConfig {
     starterCost: 8,
     evolutions: [],
     formChanges: [
+      new SpeciesFormChange({
+        speciesId: SpeciesId.MEWTWO,
+        preFormKey: "",
+        evoFormKey: SpeciesFormKey.MEGA_X,
+        trigger: new SpeciesFormChangeManualTrigger(),
+        conditions: [],
+      }),
+      new SpeciesFormChange({
+        speciesId: SpeciesId.MEWTWO,
+        preFormKey: SpeciesFormKey.MEGA_X,
+        evoFormKey: SpeciesFormKey.MEGA_Y,
+        trigger: new SpeciesFormChangeManualTrigger(),
+        conditions: [],
+      }),
       new SpeciesFormChange({
         speciesId: SpeciesId.MEWTWO,
         preFormKey: "",

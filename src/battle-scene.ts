@@ -45,6 +45,7 @@ import { Gender } from "#data/gender";
 import type { SpeciesFormChange } from "#data/pokemon-forms";
 import type { PokemonSpecies, PokemonSpeciesFilter } from "#data/pokemon-species";
 import { DelayedAttackTag } from "#data/positional-tags/positional-tag";
+import { getStoryBossFormKey, getStoryBossPhaseCount } from "#data/story-routes";
 import { getTypeRgb } from "#data/type";
 import { BattleType } from "#enums/battle-type";
 import type { BattlerIndex } from "#enums/battler-index";
@@ -3295,40 +3296,74 @@ export class BattleScene extends SceneBase {
    * @param pokemon The (enemy) pokemon
    */
   initFinalBossPhaseTwo(pokemon: Pokemon): void {
-    if (!pokemon.isEnemy() || !pokemon.isBoss() || pokemon.formIndex > 0 || pokemon.bossSegmentIndex >= 1) {
+    if (
+      !pokemon.isEnemy()
+      || !pokemon.isBoss()
+      || pokemon.bossSegmentIndex >= 1
+      || pokemon.storyBossPhase >= getStoryBossPhaseCount(pokemon.species.speciesId) - 1
+    ) {
       this.phaseManager.shiftPhase();
       return;
     }
 
     audioManager.fadeOutBgm(2000, true);
     const isHoopa = pokemon.species.speciesId === SpeciesId.HOOPA;
-    this.ui.showDialogue(
-      isHoopa ? "storyRoute:hoopaUnbound" : classicFinalBossDialogue.firstStageWin,
-      pokemon.species.name,
-      () => {
-        if (!isHoopa) {
-          const finalBossMBH = getModifierType(modifierTypes.MINI_BLACK_HOLE).newModifier(
-            pokemon,
-          ) as TurnHeldItemTransferModifier;
-          finalBossMBH.setTransferrableFalse();
-          this.addEnemyModifier(finalBossMBH, false, true);
+    const isEternatus = pokemon.species.speciesId === SpeciesId.ETERNATUS;
+    const dialogue = isHoopa
+      ? "storyRoute:hoopaUnbound"
+      : isEternatus
+        ? classicFinalBossDialogue.firstStageWin
+        : pokemon.species.speciesId === SpeciesId.MEWTWO
+          ? pokemon.storyBossPhase === 0
+            ? "storyRoute:mewtwoX"
+            : "storyRoute:mewtwoY"
+          : "storyRoute:phaseChange";
+    this.ui.showDialogue(isEternatus ? dialogue : i18next.t(dialogue), pokemon.species.name, () => {
+      if (isEternatus) {
+        const finalBossMBH = getModifierType(modifierTypes.MINI_BLACK_HOLE).newModifier(
+          pokemon,
+        ) as TurnHeldItemTransferModifier;
+        finalBossMBH.setTransferrableFalse();
+        this.addEnemyModifier(finalBossMBH, false, true);
+      }
+      pokemon.storyBossPhase++;
+      const formKey =
+        pokemon.species.speciesId === SpeciesId.ZYGARDE && pokemon.species.forms[pokemon.formIndex].formKey === "10"
+          ? "10-complete"
+          : getStoryBossFormKey(pokemon.species.speciesId, pokemon.storyBossPhase);
+      const formIndex = pokemon.species.forms.findIndex(form => form.formKey === formKey);
+      pokemon.generateAndPopulateMoveset(false, formIndex >= 0 ? formIndex : pokemon.formIndex);
+      this.setFieldScale(0.75);
+      if (!formKey || !this.triggerPokemonFormChange(pokemon, SpeciesFormChangeManualTrigger, false)) {
+        this.restoreStoryBossPhase(pokemon);
+      }
+      this.currentBattle.double = true;
+      const availablePartyMembers = this.getPlayerParty().filter(p => p.isAllowedInBattle());
+      if (availablePartyMembers.length > 1) {
+        this.phaseManager.pushNew("ToggleDoublePositionPhase", true);
+        if (!availablePartyMembers[1].isOnField()) {
+          this.phaseManager.pushNew("SummonPhase", 1);
+          this.phaseManager.pushNew("PostSummonPhase", 1);
         }
-        pokemon.generateAndPopulateMoveset(false, 1);
-        this.setFieldScale(0.75);
-        this.triggerPokemonFormChange(pokemon, SpeciesFormChangeManualTrigger, false);
-        this.currentBattle.double = true;
-        const availablePartyMembers = this.getPlayerParty().filter(p => p.isAllowedInBattle());
-        if (availablePartyMembers.length > 1) {
-          this.phaseManager.pushNew("ToggleDoublePositionPhase", true);
-          if (!availablePartyMembers[1].isOnField()) {
-            this.phaseManager.pushNew("SummonPhase", 1);
-            this.phaseManager.pushNew("PostSummonPhase", 1);
-          }
-        }
+      }
 
-        this.phaseManager.shiftPhase();
-      },
-    );
+      this.phaseManager.shiftPhase();
+    });
+  }
+
+  restoreStoryBossPhase(pokemon: EnemyPokemon): void {
+    audioManager.playBgm();
+    this.phaseManager.unshiftNew("PokemonHealPhase", pokemon.getBattlerIndex(), pokemon.getMaxHp(), {
+      showFullHpMessage: false,
+      healStatus: true,
+      fullRestorePP: true,
+    });
+    pokemon.findAndRemoveTags(() => true);
+    pokemon.bossSegments = pokemon.storyBossPhase === 2 ? 7 : 5;
+    pokemon.bossSegmentIndex = pokemon.bossSegments - 1;
+    pokemon.initBattleInfo();
+    pokemon.cry();
+    this.phaseManager.cancelMove(p => p.pokemon === pokemon);
   }
 
   /**

@@ -6,7 +6,7 @@ import { FRIENDSHIP_LOSS_FROM_FAINT } from "#balance/starters";
 import { allMoves } from "#data/data-lists";
 import { classicFinalBossDialogue } from "#data/dialogue";
 import { SpeciesFormChangeActiveTrigger } from "#data/form-change-triggers";
-import { isTwoStageStoryBoss } from "#data/story-routes";
+import { getStoryBossPhaseCount, isTwoStageStoryBoss } from "#data/story-routes";
 import { ArenaTagSide } from "#enums/arena-tag-side";
 import { BattleType } from "#enums/battle-type";
 import type { BattlerIndex } from "#enums/battler-index";
@@ -238,14 +238,18 @@ export class FaintPhase extends PokemonPhase {
   private handleFinalBossFaint(): void {
     const { phaseManager, ui } = globalScene;
 
-    const enemy = this.getPokemon();
+    const enemy = this.getPokemon() as EnemyPokemon;
 
-    if (enemy.formIndex > 0) {
+    if (enemy.storyBossPhase >= getStoryBossPhaseCount(enemy.species.speciesId) - 1) {
       const dialogue =
         enemy.species.speciesId === SpeciesId.HOOPA
           ? "storyRoute:hoopaVictory"
           : classicFinalBossDialogue.secondStageWin;
-      ui.showDialogue(dialogue, enemy.species.name, () => this.doFaint());
+      ui.showDialogue(
+        enemy.species.speciesId === SpeciesId.HOOPA ? i18next.t(dialogue) : dialogue,
+        enemy.species.name,
+        () => this.doFaint(),
+      );
       return;
     }
 

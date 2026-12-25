@@ -55,6 +55,9 @@ export interface SessionSaveData {
   seed: string;
   playTime: number;
   gameMode: GameModes;
+  /** Explicitly selected story route; older saves fall back to their seed. */
+  storyRouteKey?: string;
+  storyTutorialEnabled?: boolean;
   dailyConfig?: SerializedDailyRunConfig;
   party: PokemonData[];
   enemyParty: PokemonData[];

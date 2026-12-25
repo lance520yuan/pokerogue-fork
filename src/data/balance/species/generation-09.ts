@@ -5,6 +5,7 @@ import {
   SpeciesFormChangeAbilityTrigger,
   SpeciesFormChangeItemTrigger,
   SpeciesFormChangeLapseTeraTrigger,
+  SpeciesFormChangeManualTrigger,
   SpeciesFormChangeTeraTrigger,
 } from "#data/form-change-triggers";
 import { Gender } from "#data/gender";
@@ -11363,6 +11364,18 @@ export function initGenerationNine(): SpeciesDataMapConfig {
     starterCost: 9,
     evolutions: [],
     formChanges: [
+      new SpeciesFormChange({
+        speciesId: SpeciesId.TERAPAGOS,
+        preFormKey: "",
+        evoFormKey: "terastal",
+        trigger: new SpeciesFormChangeManualTrigger(),
+      }),
+      new SpeciesFormChange({
+        speciesId: SpeciesId.TERAPAGOS,
+        preFormKey: "terastal",
+        evoFormKey: "stellar",
+        trigger: new SpeciesFormChangeManualTrigger(),
+      }),
       new SpeciesFormChange({
         speciesId: SpeciesId.TERAPAGOS,
         preFormKey: "",

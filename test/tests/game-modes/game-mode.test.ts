@@ -5,6 +5,7 @@ import { storyRoutes } from "#data/story-routes";
 import { BattleType } from "#enums/battle-type";
 import { BiomeId } from "#enums/biome-id";
 import { GameModes } from "#enums/game-modes";
+import { SpeciesId } from "#enums/species-id";
 import { Arena } from "#field/arena";
 import { TrainerData } from "#system/trainer-data";
 import { GameManager } from "#test/framework/game-manager";
@@ -41,6 +42,13 @@ describe("game-mode", () => {
       expect(classicGameMode.getStoryRoute()).toBe(first);
       game.scene.arena = new Arena(BiomeId.END);
       expect(classicGameMode.getOverrideSpecies(200)?.speciesId).toBe(first?.boss);
+    });
+
+    it("uses an explicitly chosen route before the seeded fallback", () => {
+      classicGameMode.storyRouteKey = "memory";
+      expect(classicGameMode.getStoryRoute()).toBe(storyRoutes[4]);
+      game.scene.arena = new Arena(BiomeId.END);
+      expect(classicGameMode.getOverrideSpecies(200)?.speciesId).toBe(SpeciesId.MEWTWO);
     });
 
     it("uses the same heroine and signature team for companion encounters and reloads", () => {

@@ -20,9 +20,9 @@ ROUTES = [
     ("iris", "KYUREM", "646-black", "FUSION", "#6cb8e3"),
     ("chloe", "MEWTWO", "150-mega-y", "MEMORY", "#e09bc9"),
     ("liko", "TERAPAGOS", "1024-terastal", "CRYSTAL", "#6eddd1"),
-    ("may", "RAYQUAZA", "384-mega", "SKY", "#91d99e"),
-    ("rosa", "LUGIA", "249", "STORM", "#7aa8e7"),
-    ("hilda", "ZACIAN", "888-crowned", "BLADE", "#dbc597"),
+    ("may", "DARKRAI", "491-mega", "NIGHTMARE", "#9b8eda"),
+    ("rosa", "ZYGARDE", "718-complete", "ORDER", "#7abf97"),
+    ("hilda", "YVELTAL", "717", "OBLIVION", "#de787c"),
     ("gloria", "ETERNATUS", "890-eternamax", "CYCLE", "#e8798d"),
 ]
 

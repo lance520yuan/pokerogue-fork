@@ -19,6 +19,7 @@ import { allMoves } from "#data/data-lists";
 import type { Egg } from "#data/egg";
 import type { PokemonSpecies } from "#data/pokemon-species";
 import { loadPositionalTag } from "#data/positional-tags/load-positional-tag";
+import { storyRoutes } from "#data/story-routes";
 import { AbilityAttr } from "#enums/ability-attr";
 import { BattleType } from "#enums/battle-type";
 import { ChallengeType } from "#enums/challenge-type";
@@ -769,6 +770,8 @@ export class GameData {
       seed: globalScene.seed,
       playTime: globalScene.sessionPlayTime,
       gameMode: globalScene.gameMode.modeId,
+      storyRouteKey: globalScene.gameMode.storyRouteKey,
+      storyTutorialEnabled: globalScene.gameMode.storyTutorialEnabled,
       dailyConfig: getSerializedDailyRunConfig(),
       party: globalScene.getPlayerParty().map(p => new PokemonData(p)),
       enemyParty: globalScene.getEnemyParty().map(p => new PokemonData(p)),
@@ -891,6 +894,8 @@ export class GameData {
     }
 
     globalScene.gameMode = getGameMode(fromSession.gameMode || GameModes.CLASSIC);
+    globalScene.gameMode.storyRouteKey = storyRoutes.find(route => route.key === fromSession.storyRouteKey)?.key;
+    globalScene.gameMode.storyTutorialEnabled = fromSession.storyTutorialEnabled;
     if (fromSession.challenges) {
       globalScene.gameMode.challenges = fromSession.challenges.map(c => c.toChallenge());
     }

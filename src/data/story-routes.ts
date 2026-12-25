@@ -57,7 +57,7 @@ export const storyRoutes = [
     hero: "may",
     mentor: TrainerType.NESSA,
     team: [SpeciesId.TORCHIC, SpeciesId.BEAUTIFLY, SpeciesId.SKITTY, SpeciesId.MUNCHLAX],
-    boss: SpeciesId.RAYQUAZA,
+    boss: SpeciesId.DARKRAI,
     bonus: "mega",
   },
   {
@@ -65,7 +65,7 @@ export const storyRoutes = [
     hero: "rosa",
     mentor: TrainerType.ELESA,
     team: [SpeciesId.SNIVY, SpeciesId.MINCCINO, SpeciesId.PIDOVE, SpeciesId.AUDINO],
-    boss: SpeciesId.LUGIA,
+    boss: SpeciesId.ZYGARDE,
     bonus: "weather",
   },
   {
@@ -73,7 +73,7 @@ export const storyRoutes = [
     hero: "hilda",
     mentor: TrainerType.SABRINA,
     team: [SpeciesId.TEPIG, SpeciesId.LILLIPUP, SpeciesId.BLITZLE, SpeciesId.TYNAMO],
-    boss: SpeciesId.ZACIAN,
+    boss: SpeciesId.YVELTAL,
     bonus: "types",
   },
   {
@@ -89,7 +89,39 @@ export const storyRoutes = [
 export type StoryRoute = (typeof storyRoutes)[number];
 
 export function isTwoStageStoryBoss(speciesId: SpeciesId): boolean {
-  return speciesId === SpeciesId.ETERNATUS || speciesId === SpeciesId.HOOPA;
+  return storyRoutes.some(route => route.boss === speciesId);
+}
+
+export function getStoryBossPhaseCount(speciesId: SpeciesId): number {
+  return speciesId === SpeciesId.MEWTWO ? 3 : 2;
+}
+
+export function getStoryBossFormKey(speciesId: SpeciesId, phase: number): string | null {
+  if (phase === 2) {
+    return speciesId === SpeciesId.MEWTWO ? "mega-y" : null;
+  }
+  switch (speciesId) {
+    case SpeciesId.GIRATINA:
+      return "origin";
+    case SpeciesId.HOOPA:
+      return "unbound";
+    case SpeciesId.NECROZMA:
+      return "ultra";
+    case SpeciesId.KYUREM:
+      return "black";
+    case SpeciesId.MEWTWO:
+      return "mega-x";
+    case SpeciesId.TERAPAGOS:
+      return "terastal";
+    case SpeciesId.DARKRAI:
+      return "mega";
+    case SpeciesId.ZYGARDE:
+      return "complete";
+    case SpeciesId.ETERNATUS:
+      return "eternamax";
+    default:
+      return null;
+  }
 }
 
 export const storyRouteFieldEffects = {
@@ -99,8 +131,8 @@ export const storyRouteFieldEffects = {
   fossil: { weather: WeatherType.SNOW, terrain: TerrainType.MISTY },
   memory: { weather: WeatherType.FOG, terrain: TerrainType.ELECTRIC },
   crystal: { terrain: TerrainType.MISTY },
-  sky: { weather: WeatherType.STRONG_WINDS, terrain: TerrainType.GRASSY },
-  storm: { weather: WeatherType.RAIN, terrain: TerrainType.MISTY },
-  blade: { weather: WeatherType.SUNNY, terrain: TerrainType.GRASSY },
+  sky: { weather: WeatherType.FOG, terrain: TerrainType.PSYCHIC },
+  storm: { weather: WeatherType.SANDSTORM, terrain: TerrainType.GRASSY },
+  blade: { weather: WeatherType.FOG, terrain: TerrainType.PSYCHIC },
   cycle: {},
 } satisfies Record<StoryRoute["key"], { weather?: WeatherType; terrain?: TerrainType }>;

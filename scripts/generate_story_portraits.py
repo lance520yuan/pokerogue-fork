@@ -28,7 +28,10 @@ HEROES = [
 
 def draw_portrait(hero):
     name = hero[0]
-    source = ROOT / "story-art" / "portraits" / f"{name}_masters.png"
+    portraits = ROOT / "story-art" / "portraits"
+    source = portraits / f"{name}_masters.png"
+    if not source.exists():
+        source = portraits / f"{name}_anime.png"
     if source.exists():
         original = Image.open(source).convert("RGBA")
         bounds = original.getbbox()

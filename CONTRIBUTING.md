@@ -195,13 +195,6 @@ a full list of supported arguments can be found on [Vitest's website](https://vi
 Most information related to submitting a pull request is contained within comments inside the [default pull request template](./.github/pull_request_template.md). \
 This section serves to elaborate on particular parts of the PR creation workflow that cannot fit fully inside the margins.
 
-### AI Policy
-
-> [!IMPORTANT]
-> If you used **any AI assistance** when contributing to PokéRogue, you must read and follow our [AI Policy](./AI_POLICY.md).
->
-> In short: disclose all AI usage in your PR; understand and verify every line you submit; write PR descriptions, comments and other communications yourself; and never submit AI-generated art, music, or machine translations.
-
 ### PR Title Format
 
 This repository follows the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) standard for PR titles, enforced by an automated GitHub Actions workflow.

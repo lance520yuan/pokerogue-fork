@@ -31,6 +31,12 @@ export const POKEMON_SPRITE_ANIM: AnimSpec = { end: 400, frameRate: 10, repeat: 
 /** The animation every trainer sprite atlas gets. */
 export const TRAINER_SPRITE_ANIM: AnimSpec = { end: 128, frameRate: 24, repeat: -1 };
 
+const storyTrainerAssets = import.meta.glob("../story-art/trainer/*.{png,json}", {
+  query: "?url",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
+
 // TODO: Make it so that legacy assets are only loaded when user has legacy UI enabled.
 /**
  * Build the requests for a single image (and its legacy version for UI images)
@@ -107,12 +113,18 @@ export function atlasAsset(key: string, folder: string, filenameRoot = key, anim
     folder = "events/replacements/";
     filenameRoot = `${eventReplacment}`;
   }
+  const storyAssetKey =
+    folder === "trainer/" && filenameRoot.startsWith("story_") ? `../story-art/trainer/${filenameRoot}` : null;
   const requests: AtlasAssetRequest[] = [
     {
       kind: "atlas",
       key,
-      textureUrl: getCachedUrl(`images/${folder}${filenameRoot}.png`),
-      atlasUrl: getCachedUrl(`images/${folder}${filenameRoot}.json`),
+      textureUrl:
+        (storyAssetKey && storyTrainerAssets[`${storyAssetKey}.png`])
+        ?? getCachedUrl(`images/${folder}${filenameRoot}.png`),
+      atlasUrl:
+        (storyAssetKey && storyTrainerAssets[`${storyAssetKey}.json`])
+        ?? getCachedUrl(`images/${folder}${filenameRoot}.json`),
       anim,
     },
   ];

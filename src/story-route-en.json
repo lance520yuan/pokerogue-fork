@@ -1,0 +1,77 @@
+{
+  "mentor": {
+    "storm": "The sea is restless. Let me show you how to read a battle before the storm reaches us.",
+    "mirror": "Everyone thinks they know who they will become. Let's see who looks back from the mirror.",
+    "fossil": "An old fossil holds more than history. Come test your team before we open it.",
+    "blade": "A blade needs resolve, not just strength. Show me what you stand for.",
+    "sky": "Something is gathering above the lights. Let's give the sky a performance to remember!",
+    "portal": "A ring can open any door, but not all doors should be opened. Ready to spar?",
+    "eclipse": "The light is vanishing under the waves. We need a team that can face the dark.",
+    "crystal": "The crystals are broadcasting a strange signal. You're live—show me your moves!",
+    "cycle": "We've met before... haven't we? Perhaps this battle can break the cycle.",
+    "memory": "Your memories will be tested. Let me see what you choose to protect."
+  },
+  "boss": {
+    "storm": "The storm has a heartbeat. Lugia rises from beneath the waves.",
+    "mirror": "The mirror cracks; Giratina waits on the other side.",
+    "fossil": "The relic was a seal. Kyurem awakens in the frozen ruins.",
+    "blade": "The final sword is drawn. Zacian answers your resolve.",
+    "sky": "The sky parts. Rayquaza descends into the storm.",
+    "portal": "The last ring opens. Hoopa guards what lies beyond it.",
+    "eclipse": "The stolen light takes shape. Necrozma descends.",
+    "crystal": "Every screen turns to crystal. Terapagos stirs in the glow.",
+    "cycle": "Another cycle, another meeting. Eternatus awaits you again.",
+    "memory": "The past speaks through Mewtwo. What will you remember?"
+  },
+  "hoopaUnbound": "The seal shatters—Hoopa Unbound steps through the ring!",
+  "hoopaVictory": "The last portal closes. The path you chose remains yours.",
+  "hero": {
+    "dawn": "Dawn",
+    "serena": "Serena",
+    "lillie": "Lillie",
+    "iris": "Iris",
+    "chloe": "Chloe",
+    "liko": "Liko",
+    "may": "May",
+    "rosa": "Rosa",
+    "hilda": "Hilda",
+    "gloria": "Gloria"
+  },
+  "companion": "Traveling Companion",
+  "return": {
+    "mirror": "Dawn sees the same battle differently each time. What changed: the mirror, or you?",
+    "portal": "Serena knows the rings are opening again. Which path would you choose?",
+    "eclipse": "Lillie has traced the missing light. We are closer than she hoped.",
+    "fossil": "Iris hears a voice beneath the ice. It sounds almost like a dragon.",
+    "memory": "Chloe remembers a promise she never made. How could Mewtwo know it?",
+    "crystal": "Liko says the pendant is answering you. This time the signal is clear.",
+    "sky": "May sees the clouds gather around a shadow. One more battle before the sky opens.",
+    "storm": "Rosa says the sea has begun to sing in a stranger key. Listen carefully.",
+    "blade": "Hilda finds a sword carved into the old stone. It is waiting for someone.",
+    "cycle": "Gloria remembers this moment, but the words are different this time."
+  },
+  "final": {
+    "mirror": "Dawn faces the final reflection with you. Giratina is waiting behind it.",
+    "portal": "Serena steps into the last ring. Hoopa is about to break its seal.",
+    "eclipse": "Lillie refuses to run from the dark. Necrozma has taken the last light.",
+    "fossil": "Iris challenges the frozen relic. Kyurem is waking up.",
+    "memory": "Chloe faces her own memories. Mewtwo is close enough to hear them.",
+    "crystal": "Liko holds her pendant high. Terapagos is answering.",
+    "sky": "May watches the storm split. Rayquaza has heard the call.",
+    "storm": "Rosa points toward the open sea. Lugia has risen.",
+    "blade": "Hilda draws a breath. Zacian waits for an answer.",
+    "cycle": "Gloria takes your hand: we can choose a different ending this time."
+  },
+  "ending": {
+    "mirror": "The reflection breaks. Dawn says that tomorrow is yours to shape.",
+    "portal": "The last ring closes. Serena smiles: some doors are meant to stay open.",
+    "eclipse": "Lillie finds the lost light. Even the dark could not erase the way home.",
+    "fossil": "Iris laughs as the ice melts. The dragon you sought was your own courage.",
+    "memory": "Chloe has chosen her path. No one else gets to decide who she becomes.",
+    "crystal": "Liko holds the fading crystal. The story does not end with the broadcast.",
+    "sky": "May looks up at the calm sky. The contest can begin again tomorrow.",
+    "storm": "Rosa hears the storm quieten. The sea leaves room for a new song.",
+    "blade": "Hilda lowers the sword. Power means choosing when not to strike.",
+    "cycle": "Gloria steps outside the loop. This meeting was never written in stone."
+  }
+}

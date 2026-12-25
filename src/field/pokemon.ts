@@ -70,6 +70,7 @@ import type { SpeciesFormChange } from "#data/pokemon-forms";
 import type { PokemonSpeciesForm } from "#data/pokemon-species";
 import { PokemonSpecies } from "#data/pokemon-species";
 import { getRandomStatus, getStatusEffectHealText, getStatusEffectOverlapText, Status } from "#data/status-effect";
+import { isTwoStageStoryBoss } from "#data/story-routes";
 import { getTerrainBlockMessage, TerrainType } from "#data/terrain";
 import type { TypeDamageMultiplier } from "#data/type";
 import { getTypeDamageMultiplier, getTypeRgb } from "#data/type";
@@ -7265,7 +7266,12 @@ export class EnemyPokemon extends Pokemon {
       );
     }
 
-    if (globalScene.currentBattle.isClassicFinalBoss && this.formIndex === 0 && this.bossSegmentIndex < 1) {
+    if (
+      globalScene.currentBattle.isClassicFinalBoss
+      && isTwoStageStoryBoss(this.species.speciesId)
+      && this.formIndex === 0
+      && this.bossSegmentIndex < 1
+    ) {
       damage = Math.min(damage, this.hp - 1);
     }
 
@@ -7285,7 +7291,11 @@ export class EnemyPokemon extends Pokemon {
   }
 
   private getMinimumSegmentIndex(): number {
-    if (globalScene.currentBattle.isClassicFinalBoss && !this.formIndex) {
+    if (
+      globalScene.currentBattle.isClassicFinalBoss
+      && isTwoStageStoryBoss(this.species.speciesId)
+      && !this.formIndex
+    ) {
       return 1;
     }
 

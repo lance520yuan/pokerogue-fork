@@ -1,3 +1,4 @@
+import { globalScene } from "#app/global-scene";
 import type { TrainerType } from "#enums/trainer-type";
 import { TrainerVariant } from "#enums/trainer-variant";
 import { Trainer } from "#field/trainer";
@@ -8,6 +9,7 @@ export class TrainerData {
   public partyTemplateIndex: number;
   public nameKey: string;
   public partnerNameKey: string | undefined;
+  public storyMentorWave: number | undefined;
 
   constructor(source: Trainer | any) {
     const sourceTrainer = source instanceof Trainer ? (source as Trainer) : null;
@@ -20,9 +22,18 @@ export class TrainerData {
     this.partyTemplateIndex = source.partyMemberTemplateIndex;
     this.nameKey = source.nameKey;
     this.partnerNameKey = source.partnerNameKey;
+    this.storyMentorWave = sourceTrainer?.config.spriteKeyOverride
+      ? globalScene.currentBattle.waveIndex
+      : source.storyMentorWave;
   }
 
   toTrainer(): Trainer {
+    if (this.storyMentorWave && globalScene.gameMode.isClassic) {
+      const mentor = globalScene.gameMode.getFixedBattle(this.storyMentorWave)?.getTrainer();
+      if (mentor) {
+        return mentor;
+      }
+    }
     return new Trainer(this.trainerType, this.variant, this.partyTemplateIndex, this.nameKey, this.partnerNameKey);
   }
 }

@@ -3,6 +3,7 @@ import { globalScene } from "#app/global-scene";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { modifierTypes } from "#data/data-lists";
 import { MAX_PER_TYPE_POKEBALLS } from "#data/pokeball";
+import type { StoryRoute } from "#data/story-routes";
 import { AbilityId } from "#enums/ability-id";
 import { BerryType } from "#enums/berry-type";
 import { ModifierTier } from "#enums/modifier-tier";
@@ -29,6 +30,15 @@ import type { initModifierTypes } from "#modifiers/modifier-type";
 import { WeightedModifierType } from "#modifiers/modifier-type";
 import type { WeightedModifierTypeWeightFunc } from "#types/modifier-types";
 import Phaser from "phaser";
+
+function boostStoryWeight(weight: number, ...bonuses: StoryRoute["bonus"][]): number {
+  const { currentBattle, gameMode } = globalScene;
+  if (!gameMode.isClassic || !currentBattle || currentBattle.waveIndex < 20 || currentBattle.waveIndex >= 200) {
+    return weight;
+  }
+  const bonus = gameMode.getStoryRoute()?.bonus;
+  return bonus && bonuses.includes(bonus) ? Math.ceil(weight * 1.5) : weight;
+}
 
 /**
  * Initialize the wild modifier pool
@@ -308,13 +318,16 @@ function initGreatModifierPool() {
       4,
     ),
     new WeightedModifierType(modifierTypes.BASE_STAT_BOOSTER, 3),
-    new WeightedModifierType(modifierTypes.TERA_SHARD, (party: Pokemon[]) =>
-      party.filter(
-        p =>
-          !(p.hasSpecies(SpeciesId.TERAPAGOS) || p.hasSpecies(SpeciesId.OGERPON) || p.hasSpecies(SpeciesId.SHEDINJA)),
-      ).length > 0
-        ? 1
-        : 0,
+    new WeightedModifierType(
+      modifierTypes.TERA_SHARD,
+      (party: Pokemon[]) =>
+        party.filter(
+          p =>
+            !(p.hasSpecies(SpeciesId.TERAPAGOS) || p.hasSpecies(SpeciesId.OGERPON) || p.hasSpecies(SpeciesId.SHEDINJA)),
+        ).length > 0
+          ? boostStoryWeight(1, "tera")
+          : 0,
+      2,
     ),
     new WeightedModifierType(
       modifierTypes.DNA_SPLICERS,
@@ -367,9 +380,9 @@ function initUltraModifierPool() {
       () => {
         const { waveIndex } = globalScene.currentBattle;
         const modeAdjustedWave = globalScene.gameMode.getWaveForDifficulty(waveIndex, true);
-        return Math.min(Math.ceil(modeAdjustedWave / 50), 4) * 6;
+        return boostStoryWeight(Math.min(Math.ceil(modeAdjustedWave / 50), 4) * 6, "forms", "mega");
       },
-      24,
+      36,
     ),
     new WeightedModifierType(modifierTypes.AMULET_COIN, skipInLastClassicWaveOrDefault(3)),
     new WeightedModifierType(modifierTypes.EVIOLITE, (party: Pokemon[]) => {
@@ -555,8 +568,8 @@ function initUltraModifierPool() {
     ),
     new WeightedModifierType(modifierTypes.REVIVER_SEED, 4),
     new WeightedModifierType(modifierTypes.CANDY_JAR, skipInLastClassicWaveOrDefault(5)),
-    new WeightedModifierType(modifierTypes.ATTACK_TYPE_BOOSTER, 9),
-    new WeightedModifierType(modifierTypes.TM_ULTRA, 11),
+    new WeightedModifierType(modifierTypes.ATTACK_TYPE_BOOSTER, () => boostStoryWeight(9, "types"), 14),
+    new WeightedModifierType(modifierTypes.TM_ULTRA, () => boostStoryWeight(11, "weather"), 17),
     new WeightedModifierType(modifierTypes.RARER_CANDY, 4),
     new WeightedModifierType(modifierTypes.GOLDEN_PUNCH, skipInLastClassicWaveOrDefault(2)),
     new WeightedModifierType(modifierTypes.IV_SCANNER, skipInLastClassicWaveOrDefault(4)),
@@ -567,7 +580,12 @@ function initUltraModifierPool() {
       () => {
         const { waveIndex } = globalScene.currentBattle;
         const modeAdjustedWave = globalScene.gameMode.getWaveForDifficulty(waveIndex, true);
-        return globalScene.gameMode.isClassic ? 0 : Math.min(Math.max(Math.floor(modeAdjustedWave / 50) * 2, 1), 4);
+        if (globalScene.gameMode.isClassic) {
+          return globalScene.gameMode.getStoryRoute()?.bonus === "tera"
+            ? Math.min(Math.ceil(modeAdjustedWave / 50), 4)
+            : 0;
+        }
+        return Math.min(Math.max(Math.floor(modeAdjustedWave / 50) * 2, 1), 4);
       },
       4,
     ),
@@ -601,27 +619,27 @@ function initRogueModifierPool() {
       () => {
         const { waveIndex } = globalScene.currentBattle;
         const modeAdjustedWave = globalScene.gameMode.getWaveForDifficulty(waveIndex, true);
-        return Math.min(Math.ceil(modeAdjustedWave / 50), 4) * 6;
+        return boostStoryWeight(Math.min(Math.ceil(modeAdjustedWave / 50), 4) * 6, "forms", "mega");
       },
-      24,
+      36,
     ),
     new WeightedModifierType(
       modifierTypes.MEGA_BRACELET,
       () => {
         const { waveIndex } = globalScene.currentBattle;
         const modeAdjustedWave = globalScene.gameMode.getWaveForDifficulty(waveIndex, true);
-        return Math.min(Math.ceil(modeAdjustedWave / 50), 4) * 9;
+        return boostStoryWeight(Math.min(Math.ceil(modeAdjustedWave / 50), 4) * 9, "mega");
       },
-      36,
+      54,
     ),
     new WeightedModifierType(
       modifierTypes.DYNAMAX_BAND,
       () => {
         const { waveIndex } = globalScene.currentBattle;
         const modeAdjustedWave = globalScene.gameMode.getWaveForDifficulty(waveIndex, true);
-        return Math.min(Math.ceil(modeAdjustedWave / 50), 4) * 9;
+        return boostStoryWeight(Math.min(Math.ceil(modeAdjustedWave / 50), 4) * 9, "dynamax");
       },
-      36,
+      54,
     ),
     new WeightedModifierType(
       modifierTypes.VOUCHER_PLUS,
@@ -657,9 +675,9 @@ function initMasterModifierPool() {
         !(globalScene.gameMode.isClassic && timedEventManager.areFusionsBoosted())
         && !globalScene.gameMode.isSplicedOnly
         && party.filter(p => !p.fusionSpecies).length > 1
-          ? 24
+          ? boostStoryWeight(24, "fusion")
           : 0,
-      24,
+      36,
     ),
     new WeightedModifierType(
       modifierTypes.MINI_BLACK_HOLE,

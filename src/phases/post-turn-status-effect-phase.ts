@@ -3,6 +3,7 @@ import { globalScene } from "#app/global-scene";
 import { getPokemonNameWithAffix } from "#app/messages";
 import { CommonBattleAnim } from "#data/battle-anims";
 import { getStatusEffectActivationText } from "#data/status-effect";
+import { isTwoStageStoryBoss } from "#data/story-routes";
 import type { BattlerIndex } from "#enums/battler-index";
 import { CommonAnim } from "#enums/move-anims-common";
 import { StatusEffect } from "#enums/status-effect";
@@ -62,7 +63,7 @@ export class PostTurnStatusEffectPhase extends PokemonPhase {
   }
 
   override end() {
-    if (globalScene.currentBattle.isClassicFinalBoss) {
+    if (globalScene.currentBattle.isClassicFinalBoss && isTwoStageStoryBoss(this.getPokemon().species.speciesId)) {
       globalScene.initFinalBossPhaseTwo(this.getPokemon());
     } else {
       super.end();

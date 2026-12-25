@@ -9,6 +9,7 @@ import {
   SpeciesFormChangeArenaResetTrigger,
   SpeciesFormChangeCompoundTrigger,
   SpeciesFormChangeItemTrigger,
+  SpeciesFormChangeManualTrigger,
   SpeciesFormChangePreMoveTrigger,
   SpeciesFormChangePreSummonTrigger,
 } from "#data/form-change-triggers";
@@ -9785,6 +9786,13 @@ export function initGenerationSix(): SpeciesDataMapConfig {
         preFormKey: "",
         evoFormKey: "unbound",
         trigger: new SpeciesFormChangeItemTrigger(FormChangeItem.PRISON_BOTTLE),
+        conditions: [],
+      }),
+      new SpeciesFormChange({
+        speciesId: SpeciesId.HOOPA,
+        preFormKey: "",
+        evoFormKey: "unbound",
+        trigger: new SpeciesFormChangeManualTrigger(),
         conditions: [],
       }),
     ],

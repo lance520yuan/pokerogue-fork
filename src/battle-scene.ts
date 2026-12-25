@@ -3301,27 +3301,34 @@ export class BattleScene extends SceneBase {
     }
 
     audioManager.fadeOutBgm(2000, true);
-    this.ui.showDialogue(classicFinalBossDialogue.firstStageWin, pokemon.species.name, () => {
-      const finalBossMBH = getModifierType(modifierTypes.MINI_BLACK_HOLE).newModifier(
-        pokemon,
-      ) as TurnHeldItemTransferModifier;
-      finalBossMBH.setTransferrableFalse();
-      this.addEnemyModifier(finalBossMBH, false, true);
-      pokemon.generateAndPopulateMoveset(false, 1);
-      this.setFieldScale(0.75);
-      this.triggerPokemonFormChange(pokemon, SpeciesFormChangeManualTrigger, false);
-      this.currentBattle.double = true;
-      const availablePartyMembers = this.getPlayerParty().filter(p => p.isAllowedInBattle());
-      if (availablePartyMembers.length > 1) {
-        this.phaseManager.pushNew("ToggleDoublePositionPhase", true);
-        if (!availablePartyMembers[1].isOnField()) {
-          this.phaseManager.pushNew("SummonPhase", 1);
-          this.phaseManager.pushNew("PostSummonPhase", 1);
+    const isHoopa = pokemon.species.speciesId === SpeciesId.HOOPA;
+    this.ui.showDialogue(
+      isHoopa ? "storyRoute:hoopaUnbound" : classicFinalBossDialogue.firstStageWin,
+      pokemon.species.name,
+      () => {
+        if (!isHoopa) {
+          const finalBossMBH = getModifierType(modifierTypes.MINI_BLACK_HOLE).newModifier(
+            pokemon,
+          ) as TurnHeldItemTransferModifier;
+          finalBossMBH.setTransferrableFalse();
+          this.addEnemyModifier(finalBossMBH, false, true);
         }
-      }
+        pokemon.generateAndPopulateMoveset(false, 1);
+        this.setFieldScale(0.75);
+        this.triggerPokemonFormChange(pokemon, SpeciesFormChangeManualTrigger, false);
+        this.currentBattle.double = true;
+        const availablePartyMembers = this.getPlayerParty().filter(p => p.isAllowedInBattle());
+        if (availablePartyMembers.length > 1) {
+          this.phaseManager.pushNew("ToggleDoublePositionPhase", true);
+          if (!availablePartyMembers[1].isOnField()) {
+            this.phaseManager.pushNew("SummonPhase", 1);
+            this.phaseManager.pushNew("PostSummonPhase", 1);
+          }
+        }
 
-      this.phaseManager.shiftPhase();
-    });
+        this.phaseManager.shiftPhase();
+      },
+    );
   }
 
   /**

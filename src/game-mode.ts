@@ -13,6 +13,7 @@ import {
 } from "#data/daily-run";
 import { parseDailySeed } from "#data/daily-seed-utils";
 import type { PokemonSpecies } from "#data/pokemon-species";
+import { type StoryRoute, storyRoutes } from "#data/story-routes";
 import { BiomeId } from "#enums/biome-id";
 import { ChallengeType } from "#enums/challenge-type";
 import { Challenges } from "#enums/challenges";
@@ -265,7 +266,29 @@ export class GameMode implements GameModeConfig {
     }
   }
 
+  getStoryRoute(): StoryRoute | null {
+    if (!this.isClassic) {
+      return null;
+    }
+    if (import.meta.env.DEV && typeof window !== "undefined") {
+      const requested = new URLSearchParams(window.location.search).get("storyRoute");
+      const previewRoute = storyRoutes.find(route => route.hero === requested || route.key === requested);
+      if (previewRoute) {
+        return previewRoute;
+      }
+    }
+    let route: StoryRoute = storyRoutes[0];
+    globalScene.executeWithSeedOffset(() => {
+      route = randSeedItem(storyRoutes);
+    }, 200 << 3);
+    return route;
+  }
+
   getOverrideSpecies(waveIndex: number): PokemonSpecies | null {
+    if (this.isClassic && this.isWaveFinal(waveIndex) && globalScene.arena.biomeId === BiomeId.END) {
+      const route = this.getStoryRoute();
+      return route ? speciesDataRegistry.getSpecies(route.boss) : null;
+    }
     if (this.isDaily && this.isWaveFinal(waveIndex)) {
       const eventBoss = getDailyEventSeedBoss();
       if (eventBoss?.speciesId != null) {

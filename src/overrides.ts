@@ -51,7 +51,18 @@ import type { IntClosedRange, TupleOf } from "type-fest";
  * }
  * ```
  */
-const overrides = {} satisfies Partial<InstanceType<OverridesType>>;
+const storyPreviewWave =
+  import.meta.env.DEV && typeof window !== "undefined"
+    ? Number(new URLSearchParams(window.location.search).get("storyWave"))
+    : 0;
+const overrides =
+  Number.isInteger(storyPreviewWave) && [5, 8, 200].includes(storyPreviewWave)
+    ? {
+        STARTING_WAVE_OVERRIDE: storyPreviewWave,
+        STARTING_BIOME_OVERRIDE: storyPreviewWave === 200 ? BiomeId.END : BiomeId.TOWN,
+        STARTING_LEVEL_OVERRIDE: storyPreviewWave === 200 ? 500 : 0,
+      }
+    : ({} satisfies Partial<InstanceType<OverridesType>>);
 
 /**
  * If you need to add Overrides values for local testing do that inside {@linkcode overrides}

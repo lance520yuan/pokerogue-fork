@@ -10,6 +10,7 @@ import { initEncounterAnims, loadEncounterAnimAssets } from "#data/battle-anims"
 import { getCharVariantFromDialogue } from "#data/dialogue";
 import { SpeciesFormChangePreSummonTrigger } from "#data/form-change-triggers";
 import { getNatureName } from "#data/nature";
+import { storyRouteFieldEffects } from "#data/story-routes";
 import { BattleType } from "#enums/battle-type";
 import { BattlerIndex } from "#enums/battler-index";
 import { BiomeId } from "#enums/biome-id";
@@ -323,6 +324,18 @@ export class EncounterPhase extends BattlePhase {
           // Set weather and terrain before session gets saved
           this.trySetWeatherIfNewBiome();
           this.trySetTerrainIfNewBiome();
+          if (battle.isClassicFinalBoss) {
+            const route = globalScene.gameMode.getStoryRoute();
+            if (route) {
+              const effects = storyRouteFieldEffects[route.key];
+              if ("weather" in effects) {
+                globalScene.arena.trySetWeather(effects.weather);
+              }
+              if ("terrain" in effects) {
+                globalScene.arena.trySetTerrain(effects.terrain, true);
+              }
+            }
+          }
           // Game syncs to server on waves X1 and X6 (As of 1.2.0)
           globalScene.gameData
             .saveAll(true, battle.waveIndex % 5 === 1 || (globalScene.lastSavePlayTime ?? 0) >= 300)
@@ -645,7 +658,9 @@ export class EncounterPhase extends BattlePhase {
         }
       }
     }
-    handleTutorial(Tutorial.ACCESS_MENU).then(() => super.end());
+    handleTutorial(Tutorial.BATTLE_BASICS)
+      .then(() => handleTutorial(Tutorial.ACCESS_MENU))
+      .then(() => super.end());
 
     globalScene.phaseManager.pushNew("InitEncounterPhase");
   }
@@ -657,6 +672,12 @@ export class EncounterPhase extends BattlePhase {
 
     ui.showText(this.getEncounterMessage(), {
       callback: () => {
+        if (enemy.species.speciesId !== SpeciesId.ETERNATUS) {
+          const route = globalScene.gameMode.getStoryRoute();
+          const dialogue = route ? i18next.t(`storyRoute:boss.${route.key}`) : this.getEncounterMessage();
+          ui.showDialogue(dialogue, enemy.species.name, () => this.doEncounterCommon(false));
+          return;
+        }
         const localizationKey = "battleSpecDialogue:encounter";
         if (ui.shouldSkipDialogue(localizationKey)) {
           // Logging mirrors logging found in dialogue-ui-handler

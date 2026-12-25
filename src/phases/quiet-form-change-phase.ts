@@ -4,6 +4,7 @@ import { globalScene } from "#app/global-scene";
 import { getPokemonNameWithAffix } from "#app/messages";
 import { getSpeciesFormChangeMessage } from "#data/form-change-triggers";
 import type { SpeciesFormChange } from "#data/pokemon-forms";
+import { isTwoStageStoryBoss } from "#data/story-routes";
 import { getTypeRgb } from "#data/type";
 import { BattlerTagType } from "#enums/battler-tag-type";
 import type { Pokemon } from "#field/pokemon";
@@ -219,7 +220,11 @@ export class QuietFormChangePhase extends BattlePhase {
     pokemon.removeTag(BattlerTagType.AUTOTOMIZED);
 
     // TODO: This eternatus boss fight code should almost certainly go in its own subclass phase
-    if (globalScene.currentBattle.isClassicFinalBoss && pokemon.isEnemy()) {
+    if (
+      globalScene.currentBattle.isClassicFinalBoss
+      && pokemon.isEnemy()
+      && isTwoStageStoryBoss(pokemon.species.speciesId)
+    ) {
       audioManager.playBgm();
       globalScene.phaseManager.unshiftNew(
         "PokemonHealPhase", //

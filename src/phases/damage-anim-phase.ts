@@ -1,6 +1,7 @@
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
+import { isTwoStageStoryBoss } from "#data/story-routes";
 import type { BattlerIndex } from "#enums/battler-index";
 import { HitResult } from "#enums/hit-result";
 import { PokemonPhase } from "#phases/pokemon-phase";
@@ -95,7 +96,7 @@ export class DamageAnimPhase extends PokemonPhase {
   }
 
   public override end() {
-    if (globalScene.currentBattle.isClassicFinalBoss) {
+    if (globalScene.currentBattle.isClassicFinalBoss && isTwoStageStoryBoss(this.getPokemon().species.speciesId)) {
       globalScene.initFinalBossPhaseTwo(this.getPokemon());
     } else {
       super.end();

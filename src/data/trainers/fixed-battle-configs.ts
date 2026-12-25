@@ -1,19 +1,51 @@
 import { FixedBattleConfig, getRandomTrainerFunc } from "#app/battle";
-import { settings } from "#app/global-settings-manager";
+import { globalScene } from "#app/global-scene";
 import { BattleType } from "#enums/battle-type";
 import { ClassicFixedBossWaves } from "#enums/fixed-boss-waves";
 import { ModifierTier } from "#enums/modifier-tier";
 import { TrainerType } from "#enums/trainer-type";
 import { TrainerVariant } from "#enums/trainer-variant";
 import { Trainer } from "#field/trainer";
-import { randSeedInt } from "#utils/common";
+import { getRandomPartyMemberFunc, trainerConfigs } from "#trainers/trainer-config";
+import { trainerPartyTemplates } from "#trainers/trainer-party-template";
+import i18next from "i18next";
 
 export interface FixedBattleConfigs {
   [key: number]: FixedBattleConfig;
 }
+function getMentorTrainer(waveIndex: number): Trainer {
+  const route = globalScene.gameMode.getStoryRoute();
+  const trainerType = route?.mentor ?? TrainerType.MISTY;
+  const config = trainerConfigs[trainerType].clone();
+  const template =
+    waveIndex <= 5
+      ? trainerPartyTemplates.ONE_AVG
+      : waveIndex <= 45
+        ? trainerPartyTemplates.TWO_AVG
+        : waveIndex <= 75
+          ? trainerPartyTemplates.THREE_AVG
+          : trainerPartyTemplates.FOUR_WEAK;
+  config.setPartyTemplates(template);
+  config.setPartyTemplateFunc(() => template);
+  config.setHasVoucher(false);
+  if (route) {
+    config.setName(i18next.t(`storyRoute:hero.${route.hero}`));
+    config.title = i18next.t("storyRoute:companion");
+    config.spriteKeyOverride = `story_${route.hero}`;
+    config.partyMemberFuncs = {};
+    config.setSpeciesPools([...route.team]);
+    route.team.forEach((species, index) => {
+      config.setPartyMemberFunc(index, getRandomPartyMemberFunc([species]));
+    });
+    const encounterPhase = waveIndex >= 135 ? "final" : waveIndex > 25 ? "return" : "mentor";
+    config.encounterMessages = [`storyRoute:${encounterPhase}.${route.key}`];
+  }
+  return new Trainer(trainerType, TrainerVariant.DEFAULT, 0, undefined, undefined, config);
+}
+
 /**
- * Youngster/Lass on 5
- * Rival on 8, 55, 95, 145, 195
+ * Rotating gym leader mentors on 5, 45, 75, 135
+ * Route companion on 8, 25, 55, 95, 145, 195
  * Evil team grunts on 35, 62, 64, and 112
  * Evil team admin on 66 and 114
  * Evil leader on 115, 165
@@ -21,25 +53,22 @@ export interface FixedBattleConfigs {
  * Champion on 190
  */
 export const classicFixedBattles: FixedBattleConfigs = {
-  [ClassicFixedBossWaves.TOWN_YOUNGSTER]: new FixedBattleConfig()
+  [ClassicFixedBossWaves.MENTOR_1]: new FixedBattleConfig()
     .setBattleType(BattleType.TRAINER)
-    .setGetTrainerFunc(
-      () => new Trainer(TrainerType.YOUNGSTER, randSeedInt(2) ? TrainerVariant.FEMALE : TrainerVariant.DEFAULT),
-    ),
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.MENTOR_1)),
   [ClassicFixedBossWaves.RIVAL_1]: new FixedBattleConfig()
     .setBattleType(BattleType.TRAINER)
-    .setGetTrainerFunc(
-      () => new Trainer(TrainerType.RIVAL, settings.isPlayerFemale ? TrainerVariant.DEFAULT : TrainerVariant.FEMALE),
-    ),
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.RIVAL_1)),
   [ClassicFixedBossWaves.RIVAL_2]: new FixedBattleConfig()
     .setBattleType(BattleType.TRAINER)
-    .setGetTrainerFunc(
-      () => new Trainer(TrainerType.RIVAL_2, settings.isPlayerFemale ? TrainerVariant.DEFAULT : TrainerVariant.FEMALE),
-    )
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.RIVAL_2))
     .setCustomModifierRewards({
       guaranteedModifierTiers: [ModifierTier.ULTRA, ModifierTier.GREAT, ModifierTier.GREAT],
       allowLuckUpgrades: false,
     }),
+  [ClassicFixedBossWaves.MENTOR_2]: new FixedBattleConfig()
+    .setBattleType(BattleType.TRAINER)
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.MENTOR_2)),
   [ClassicFixedBossWaves.EVIL_GRUNT_1]: new FixedBattleConfig()
     .setBattleType(BattleType.TRAINER)
     .setGetTrainerFunc(
@@ -61,9 +90,7 @@ export const classicFixedBattles: FixedBattleConfigs = {
     ),
   [ClassicFixedBossWaves.RIVAL_3]: new FixedBattleConfig()
     .setBattleType(BattleType.TRAINER)
-    .setGetTrainerFunc(
-      () => new Trainer(TrainerType.RIVAL_3, settings.isPlayerFemale ? TrainerVariant.DEFAULT : TrainerVariant.FEMALE),
-    )
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.RIVAL_3))
     .setCustomModifierRewards({
       guaranteedModifierTiers: [ModifierTier.ULTRA, ModifierTier.ULTRA, ModifierTier.GREAT, ModifierTier.GREAT],
       allowLuckUpgrades: false,
@@ -128,11 +155,12 @@ export const classicFixedBattles: FixedBattleConfigs = {
         true,
       ),
     ),
+  [ClassicFixedBossWaves.MENTOR_3]: new FixedBattleConfig()
+    .setBattleType(BattleType.TRAINER)
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.MENTOR_3)),
   [ClassicFixedBossWaves.RIVAL_4]: new FixedBattleConfig()
     .setBattleType(BattleType.TRAINER)
-    .setGetTrainerFunc(
-      () => new Trainer(TrainerType.RIVAL_4, settings.isPlayerFemale ? TrainerVariant.DEFAULT : TrainerVariant.FEMALE),
-    )
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.RIVAL_4))
     .setCustomModifierRewards({
       guaranteedModifierTiers: [ModifierTier.ULTRA, ModifierTier.ULTRA, ModifierTier.ULTRA, ModifierTier.ULTRA],
       allowLuckUpgrades: false,
@@ -205,11 +233,12 @@ export const classicFixedBattles: FixedBattleConfigs = {
       ],
       allowLuckUpgrades: false,
     }),
+  [ClassicFixedBossWaves.MENTOR_4]: new FixedBattleConfig()
+    .setBattleType(BattleType.TRAINER)
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.MENTOR_4)),
   [ClassicFixedBossWaves.RIVAL_5]: new FixedBattleConfig()
     .setBattleType(BattleType.TRAINER)
-    .setGetTrainerFunc(
-      () => new Trainer(TrainerType.RIVAL_5, settings.isPlayerFemale ? TrainerVariant.DEFAULT : TrainerVariant.FEMALE),
-    )
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.RIVAL_5))
     .setCustomModifierRewards({
       guaranteedModifierTiers: [
         ModifierTier.ROGUE,
@@ -355,9 +384,7 @@ export const classicFixedBattles: FixedBattleConfigs = {
     ),
   [ClassicFixedBossWaves.RIVAL_6]: new FixedBattleConfig()
     .setBattleType(BattleType.TRAINER)
-    .setGetTrainerFunc(
-      () => new Trainer(TrainerType.RIVAL_6, settings.isPlayerFemale ? TrainerVariant.DEFAULT : TrainerVariant.FEMALE),
-    )
+    .setGetTrainerFunc(() => getMentorTrainer(ClassicFixedBossWaves.RIVAL_6))
     .setCustomModifierRewards({
       guaranteedModifierTiers: [
         ModifierTier.ROGUE,

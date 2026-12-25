@@ -1,6 +1,12 @@
+import { Battle } from "#app/battle";
 import type { GameMode } from "#app/game-mode";
 import { getGameMode } from "#app/game-mode";
+import { storyRoutes } from "#data/story-routes";
+import { BattleType } from "#enums/battle-type";
+import { BiomeId } from "#enums/biome-id";
 import { GameModes } from "#enums/game-modes";
+import { Arena } from "#field/arena";
+import { TrainerData } from "#system/trainer-data";
 import { GameManager } from "#test/framework/game-manager";
 import * as Utils from "#utils/common";
 import Phaser from "phaser";
@@ -24,6 +30,38 @@ describe("game-mode", () => {
     beforeEach(() => {
       classicGameMode = getGameMode(GameModes.CLASSIC);
     });
+    it("assigns a unique legendary to every mentor route", () => {
+      expect(storyRoutes).toHaveLength(10);
+      expect(new Set(storyRoutes.map(route => route.boss)).size).toBe(storyRoutes.length);
+      expect(new Set(storyRoutes.map(route => route.mentor)).size).toBe(storyRoutes.length);
+    });
+
+    it("keeps a seeded story route stable and uses its boss on the final wave", () => {
+      const first = classicGameMode.getStoryRoute();
+      expect(classicGameMode.getStoryRoute()).toBe(first);
+      game.scene.arena = new Arena(BiomeId.END);
+      expect(classicGameMode.getOverrideSpecies(200)?.speciesId).toBe(first?.boss);
+    });
+
+    it("uses the same heroine and signature team for companion encounters and reloads", () => {
+      game.scene.gameMode = classicGameMode;
+      const route = classicGameMode.getStoryRoute()!;
+      for (const wave of [5, 8, 25, 45, 55, 75, 95, 135, 145, 195]) {
+        game.scene.currentBattle = new Battle(classicGameMode, {
+          waveIndex: wave,
+          battleType: BattleType.WILD,
+          double: false,
+        });
+        const trainer = classicGameMode.getFixedBattle(wave)?.getTrainer();
+        expect(trainer?.getKey()).toBe(`story_${route.hero}`);
+        expect(trainer?.config.partyMemberFuncs[0]).toBeDefined();
+        if (wave === 5) {
+          const saved = new TrainerData(trainer!);
+          expect(saved.toTrainer().getKey()).toBe(trainer?.getKey());
+        }
+      }
+    });
+
     it("does NOT spawn trainers within 3 waves of fixed battle", () => {
       // set wave 16 to be a fixed trainer fight meaning wave 13-19 don't allow trainer spawns
       vi.spyOn(classicGameMode, "isFixedBattle").mockImplementation((n: number) => n === 16);

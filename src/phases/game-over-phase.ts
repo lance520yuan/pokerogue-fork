@@ -6,12 +6,10 @@ import { settings } from "#app/global-settings-manager";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { bypassLogin } from "#constants/app-constants";
 import { modifierTypes } from "#data/data-lists";
-import { getCharVariantFromDialogue } from "#data/dialogue";
 import type { PokemonSpecies } from "#data/pokemon-species";
 import { BattleType } from "#enums/battle-type";
 import { ChallengeType } from "#enums/challenge-type";
 import { PlayerGender } from "#enums/player-gender";
-import { TrainerType } from "#enums/trainer-type";
 import { UiMode } from "#enums/ui-mode";
 import { Unlockables } from "#enums/unlockables";
 import type { Pokemon } from "#field/pokemon";
@@ -25,7 +23,6 @@ import { PokemonData } from "#system/pokemon-data";
 import type { RibbonFlag } from "#system/ribbon-data";
 import { awardRibbonsToSpeciesLine } from "#system/ribbon-methods";
 import { TrainerData } from "#system/trainer-data";
-import { trainerConfigs } from "#trainers/trainer-config";
 import type { SessionSaveData } from "#types/save-data";
 import type { ConfirmModeConfig } from "#types/ui-types";
 import { applyChallenges, getRibbonsToAward } from "#utils/challenge-utils";
@@ -146,7 +143,7 @@ export class GameOverPhase extends BattlePhase {
 
   /** Submethod of {@linkcode handleGameOver} */
   private doGameOver(newClear: boolean): void {
-    const { charSprite, gameData, gameMode, phaseManager, sessionSlotId, time, ui } = globalScene;
+    const { gameData, gameMode, phaseManager, sessionSlotId, time, ui } = globalScene;
     const { gameStats } = gameData;
     const { challenges, isChallenge, isClassic, isDaily } = gameMode;
 
@@ -205,39 +202,22 @@ export class GameOverPhase extends BattlePhase {
         };
 
         if (this.isVictory && isClassic) {
-          const dialogueKey = "miscDialogue:ending";
-
-          if (ui.shouldSkipDialogue(dialogueKey)) {
+          const route = gameMode.getStoryRoute();
+          const dialogueKey = route ? `storyRoute:ending.${route.key}` : "miscDialogue:ending";
+          const companionName = route
+            ? i18next.t(`storyRoute:hero.${route.hero}`)
+            : i18next.t("miscDialogue:endingName");
+          const showEnding = ui.shouldSkipDialogue(dialogueKey)
+            ? Promise.resolve()
+            : ui
+                .fadeIn(500)
+                .then(() => ui.showDialoguePromise(dialogueKey, companionName))
+                .then(() => ui.fadeOut(500));
+          showEnding.then(() => {
             const endCardPhase = phaseManager.create("EndCardPhase");
             phaseManager.unshiftPhase(endCardPhase);
             clear(endCardPhase);
-          } else {
-            ui.fadeIn(500)
-              .then(() => {
-                const genderIndex = settings.general.playerGender;
-                const genderStr = PlayerGender[genderIndex].toLowerCase();
-
-                const key = `rival_${settings.isPlayerFemale ? "m" : "f"}`;
-
-                const dialogue = i18next.t(dialogueKey, { context: genderStr });
-                const variant = getCharVariantFromDialogue(dialogue);
-
-                return charSprite.showCharacter(key, variant);
-              })
-              .then(() => {
-                const name = settings.isPlayerFemale
-                  ? trainerConfigs[TrainerType.RIVAL].name
-                  : trainerConfigs[TrainerType.RIVAL].nameFemale;
-                return ui.showDialoguePromise(dialogueKey, name);
-              })
-              .then(() => ui.fadeOut(500))
-              .then(() => charSprite.hide())
-              .then(() => {
-                const endCardPhase = phaseManager.create("EndCardPhase");
-                phaseManager.unshiftPhase(endCardPhase);
-                clear(endCardPhase);
-              });
-          }
+          });
         } else {
           clear();
         }

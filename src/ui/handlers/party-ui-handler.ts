@@ -7,7 +7,6 @@ import { allMoves } from "#data/data-lists";
 import { SpeciesFormChangeItemTrigger } from "#data/form-change-triggers";
 import { Gender, getGenderColor, getGenderSymbol } from "#data/gender";
 import { Button } from "#enums/buttons";
-import { ChallengeType } from "#enums/challenge-type";
 import { Challenges } from "#enums/challenges";
 import { Command } from "#enums/command";
 import { FormChangeItem } from "#enums/form-change-item";
@@ -34,8 +33,7 @@ import { MoveInfoOverlay } from "#ui/move-info-overlay";
 import { PokemonIconAnimHelper } from "#ui/pokemon-icon-anim-helper";
 import { addBBCodeTextObject, addTextObject, getTextColor } from "#ui/text";
 import { addWindow } from "#ui/ui-theme";
-import { applyChallenges } from "#utils/challenge-utils";
-import { BooleanHolder, getLocalizedSpriteKey, randInt } from "#utils/common";
+import { getLocalizedSpriteKey, randInt } from "#utils/common";
 import { toCamelCase, toTitleCase } from "#utils/strings";
 import i18next from "i18next";
 import Phaser from "phaser";
@@ -141,9 +139,14 @@ export class PartyUiHandler extends MessageUiHandler {
 
   private blockInput: boolean;
 
+  /** The guest controls the simulated enemy party. Inventory and saved-party edits stay player-only. */
+  private get party(): readonly Pokemon[] {
+    return globalScene.currentBattle?.duel?.party ?? globalScene.getPlayerParty();
+  }
+
   private static FilterAll = (_pokemon: PlayerPokemon) => null;
 
-  public static FilterNonFainted = (pokemon: PlayerPokemon) => {
+  public static FilterNonFainted = (pokemon: Pokemon) => {
     if (pokemon.isFainted()) {
       return i18next.t("partyUiHandler:noEnergy", { pokemonName: getPokemonNameWithAffix(pokemon, false) });
     }
@@ -162,10 +165,8 @@ export class PartyUiHandler extends MessageUiHandler {
    * @param pokemon - The pokemon to check.
    * @returns
    */
-  private readonly FilterChallengeLegal = (pokemon: PlayerPokemon): string | null => {
-    const challengeAllowed = new BooleanHolder(true);
-    applyChallenges(ChallengeType.POKEMON_IN_BATTLE, pokemon, challengeAllowed);
-    if (!challengeAllowed.value) {
+  private readonly FilterChallengeLegal = (pokemon: Pokemon): string | null => {
+    if (!pokemon.isAllowedInChallenge()) {
       return i18next.t("partyUiHandler:cantBeUsed", { pokemonName: getPokemonNameWithAffix(pokemon, false) });
     }
     return null;
@@ -719,13 +720,17 @@ export class PartyUiHandler extends MessageUiHandler {
     return success;
   }
 
-  private getTransferrableItemsFromPokemon(pokemon: PlayerPokemon) {
+  private getTransferrableItemsFromPokemon(pokemon: Pokemon) {
     return globalScene.findModifiers(
       m => m.is("PokemonHeldItemModifier") && m.isTransferable && m.pokemonId === pokemon.id,
     ) as PokemonHeldItemModifier[];
   }
 
-  private getFilterResult(option: number, pokemon: PlayerPokemon): string | null {
+  private getFilterResult(option: number, pokemon: Pokemon): string | null {
+    if (!pokemon.isPlayer()) {
+      // A guest can only open the party screen to switch or choose a replacement.
+      return PartyUiHandler.FilterNonFainted(pokemon) ?? this.FilterChallengeLegal(pokemon);
+    }
     let filterResult: string | null;
     if (option !== PartyOption.TRANSFER && option !== PartyOption.SPLICE) {
       filterResult = (this.selectFilter as PokemonSelectFilter)(pokemon);
@@ -766,21 +771,21 @@ export class PartyUiHandler extends MessageUiHandler {
     }
 
     // If the input has been already processed we are done, otherwise move on until the correct option is found
-    const pokemon = globalScene.getPlayerParty()[this.cursor];
+    const pokemon = this.party[this.cursor];
 
     // TODO: Careful about using success for the return values here. Find a better way
     // PartyOption.ALL, and options specific to the mode (held items)
     if (this.partyUiMode === PartyUiMode.MODIFIER_TRANSFER) {
-      return this.processModifierTransferModeInput(pokemon);
+      return pokemon.isPlayer() && this.processModifierTransferModeInput(pokemon);
     }
 
     if (this.partyUiMode === PartyUiMode.DISCARD) {
-      return this.processDiscardMenuInput(pokemon);
+      return pokemon.isPlayer() && this.processDiscardMenuInput(pokemon);
     }
 
     // options specific to the mode (moves)
     if (this.partyUiMode === PartyUiMode.REMEMBER_MOVE_MODIFIER) {
-      return this.processRememberMoveModeInput(pokemon);
+      return pokemon.isPlayer() && this.processRememberMoveModeInput(pokemon);
     }
 
     // These are the options that do not involve a callback
@@ -794,7 +799,7 @@ export class PartyUiHandler extends MessageUiHandler {
       return this.processUnpauseEvolutionOption(pokemon);
     }
     if (option === PartyOption.UNSPLICE) {
-      return this.processUnspliceOption(pokemon);
+      return pokemon.isPlayer() && this.processUnspliceOption(pokemon);
     }
     if (option === PartyOption.RENAME) {
       return this.processRenameOption(pokemon);
@@ -1184,7 +1189,7 @@ export class PartyUiHandler extends MessageUiHandler {
   }
 
   populatePartySlots() {
-    const party = globalScene.getPlayerParty();
+    const party = this.party;
 
     if (this.cursor < 6 && this.cursor >= party.length) {
       this.cursor = party.length - 1;
@@ -1358,18 +1363,20 @@ export class PartyUiHandler extends MessageUiHandler {
   }
 
   private allowBatonModifierSwitch(): boolean {
-    return !!(
-      this.partyUiMode !== PartyUiMode.FAINT_SWITCH
-      && globalScene.findModifier(
-        m => m.is("SwitchEffectTransferModifier") && m.pokemonId === globalScene.getPlayerField()[this.fieldIndex].id,
-      )
+    if (this.partyUiMode === PartyUiMode.FAINT_SWITCH) {
+      return false;
+    }
+    const active = this.party[this.fieldIndex];
+    return !!globalScene.findModifier(
+      m => m.is("SwitchEffectTransferModifier") && m.pokemonId === active.id,
+      active.isPlayer(),
     );
   }
 
   // TODO: add FORCED_SWITCH (and perhaps also BATON_PASS_SWITCH) to the modes
   // TODO: refactor once moves in flight become a thing...
   private isBatonPassMove(): boolean {
-    const lastMove: TurnMove | undefined = globalScene.getPlayerField()[this.fieldIndex].getLastXMoves()[0];
+    const lastMove: TurnMove | undefined = this.party[this.fieldIndex].getLastXMoves()[0];
     return (
       this.partyUiMode === PartyUiMode.FAINT_SWITCH
       && lastMove?.result === MoveResult.SUCCESS
@@ -1415,6 +1422,9 @@ export class PartyUiHandler extends MessageUiHandler {
 
   private addCommonOptions(pokemon): void {
     this.options.push(PartyOption.SUMMARY);
+    if (globalScene.currentBattle?.duel) {
+      return;
+    }
     this.options.push(PartyOption.POKEDEX);
     this.options.push(PartyOption.RENAME);
 
@@ -1453,7 +1463,7 @@ export class PartyUiHandler extends MessageUiHandler {
   }
 
   updateOptions(): void {
-    const pokemon = globalScene.getPlayerParty()[this.cursor];
+    const pokemon = this.party[this.cursor];
 
     if (this.options.length > 0) {
       this.options.splice(0, this.options.length);
@@ -1622,7 +1632,7 @@ export class PartyUiHandler extends MessageUiHandler {
   }
 
   private updateOptionsWindow(): void {
-    const pokemon = globalScene.getPlayerParty()[this.cursor];
+    const pokemon = this.party[this.cursor];
 
     this.optionsBg = addWindow(0, 0, 0, 16 * this.options.length + 13);
     this.optionsBg.setOrigin(1, 1);
@@ -1988,7 +1998,7 @@ class PartySlot extends Phaser.GameObjects.Container {
   private selected: boolean;
   private transfer: boolean;
   private readonly isBenched: boolean;
-  private readonly pokemon: PlayerPokemon;
+  private readonly pokemon: Pokemon;
 
   private slotBg: Phaser.GameObjects.Image;
   private slotPb: Phaser.GameObjects.Sprite;
@@ -2005,7 +2015,7 @@ class PartySlot extends Phaser.GameObjects.Container {
 
   constructor(
     slotIndex: number,
-    pokemon: PlayerPokemon,
+    pokemon: Pokemon,
     iconAnimHandler: PokemonIconAnimHelper,
     partyUiMode: PartyUiMode,
     tmMoveId: MoveId,
@@ -2044,7 +2054,7 @@ class PartySlot extends Phaser.GameObjects.Container {
     this.setup(partyUiMode, tmMoveId, modifierItemId);
   }
 
-  getPokemon(): PlayerPokemon {
+  getPokemon(): Pokemon {
     return this.pokemon;
   }
 
@@ -2249,7 +2259,7 @@ class PartySlot extends Phaser.GameObjects.Container {
       this.slotDescriptionLabel,
     ]);
 
-    if (partyUiMode === PartyUiMode.TM_MODIFIER) {
+    if (partyUiMode === PartyUiMode.TM_MODIFIER && this.pokemon.isPlayer()) {
       this.slotHpLabel.setVisible(false);
       this.slotHpBar.setVisible(false);
       this.slotHpOverlay.setVisible(false);
@@ -2266,7 +2276,7 @@ class PartySlot extends Phaser.GameObjects.Container {
 
       this.slotDescriptionLabel.setText(slotTmText);
       this.slotDescriptionLabel.setVisible(true);
-    } else if (partyUiMode === PartyUiMode.EVOLUTION_ITEM_MODIFIER) {
+    } else if (partyUiMode === PartyUiMode.EVOLUTION_ITEM_MODIFIER && this.pokemon.isPlayer()) {
       this.slotHpLabel.setVisible(false);
       this.slotHpBar.setVisible(false);
       this.slotHpOverlay.setVisible(false);
@@ -2279,7 +2289,7 @@ class PartySlot extends Phaser.GameObjects.Container {
         ),
       );
       this.slotDescriptionLabel.setVisible(true);
-    } else if (partyUiMode === PartyUiMode.FORM_CHANGE_ITEM_MODIFIER) {
+    } else if (partyUiMode === PartyUiMode.FORM_CHANGE_ITEM_MODIFIER && this.pokemon.isPlayer()) {
       this.slotHpLabel.setVisible(false);
       this.slotHpBar.setVisible(false);
       this.slotHpOverlay.setVisible(false);

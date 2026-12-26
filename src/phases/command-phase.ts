@@ -473,7 +473,7 @@ export class CommandPhase extends FieldPhase {
   private handleTrap(): boolean {
     const { arena, ui } = globalScene;
 
-    const playerPokemon = this.getPokemon();
+    const playerPokemon = globalScene.currentBattle.duel?.pokemon ?? this.getPokemon();
     const trappedAbMessages: string[] = [];
     const isSwitch = this.isSwitch;
 
@@ -495,7 +495,8 @@ export class CommandPhase extends FieldPhase {
       }
     } else {
       const trapTag = playerPokemon.getTag(TrappedTag);
-      const fairyLockTag = arena.getTagOnSide(ArenaTagType.FAIRY_LOCK, ArenaTagSide.PLAYER) as FairyLockTag | undefined;
+      const side = playerPokemon.isPlayer() ? ArenaTagSide.PLAYER : ArenaTagSide.ENEMY;
+      const fairyLockTag = arena.getTagOnSide(ArenaTagType.FAIRY_LOCK, side) as FairyLockTag | undefined;
 
       if (!isSwitch) {
         ui.setMode(UiMode.COMMAND, this.fieldIndex);
@@ -520,7 +521,7 @@ export class CommandPhase extends FieldPhase {
    */
   private tryLeaveField(cursor?: number, isBatonSwitch = false): boolean {
     const currentBattle = globalScene.currentBattle;
-    const playerPokemon = this.getPokemon();
+    const playerPokemon = globalScene.currentBattle.duel?.pokemon ?? this.getPokemon();
 
     // A Pokemon under the Commander effect (Dondozo with Tatsugiri) cannot switch out or flee.
     const commandedTag = playerPokemon.getTag(BattlerTagType.COMMANDED);
@@ -542,6 +543,9 @@ export class CommandPhase extends FieldPhase {
     }
 
     if (isBatonSwitch || !this.handleTrap()) {
+      if (this.isSwitch && currentBattle.duel) {
+        return currentBattle.duel.submitSwitch(cursor ?? -1);
+      }
       currentBattle.turnCommands[this.fieldIndex] = this.isSwitch
         ? { command: Command.POKEMON, cursor, args: [isBatonSwitch] }
         : { command: Command.RUN };
@@ -629,7 +633,7 @@ export class CommandPhase extends FieldPhase {
     useMode: boolean | MoveUseMode = false,
     move?: TurnMove,
   ): boolean {
-    if (globalScene.currentBattle.duel) {
+    if (globalScene.currentBattle.duel && command !== Command.POKEMON) {
       return globalScene.currentBattle.duel.handleCommand(command, cursor);
     }
     let success = false;
@@ -651,7 +655,7 @@ export class CommandPhase extends FieldPhase {
         success = this.handleRunCommand();
     }
 
-    if (success) {
+    if (success && !globalScene.currentBattle.duel) {
       this.end();
     }
 

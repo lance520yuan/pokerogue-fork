@@ -172,7 +172,7 @@ export class UiInputs {
 
   buttonInfo(pressed = true): void {
     if (settings.display.showMovesetFlyout) {
-      for (const pkmn of globalScene.getEnemyField().filter(p => p?.isActive(true))) {
+      for (const pkmn of globalScene.getField().filter(p => p?.isActive(true) && !p.isNearSide())) {
         pkmn.toggleFlyout(pressed);
       }
     }

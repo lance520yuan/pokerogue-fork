@@ -237,6 +237,7 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
   public variant: Variant;
   public pokeball: PokeballType;
   protected battleInfo: BattleInfo;
+  private readonly nearSide: boolean;
   public level: number;
   public exp: number;
   public gender: Gender;
@@ -341,8 +342,7 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
 
   // TODO: Rework this eventually
   constructor(
-    x: number,
-    y: number,
+    player: boolean,
     species: PokemonSpecies,
     level: number,
     abilityIndex?: number,
@@ -354,7 +354,9 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
     nature?: Nature,
     dataSource?: Pokemon | PokemonData,
   ) {
-    super(globalScene, x, y);
+    const nearSide = globalScene.currentBattle?.duel?.isLocalSide(player) ?? player;
+    super(globalScene, nearSide ? 106 : 236, nearSide ? 148 : 84);
+    this.nearSide = nearSide;
 
     this.species = species;
     this.pokeball = dataSource?.pokeball || PokeballType.POKEBALL;
@@ -539,7 +541,7 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
 
     const getSprite = (hasShadow?: boolean): Phaser.GameObjects.Sprite =>
       globalScene
-        .addPokemonSprite(this, 0, 0, `pkmn__${this.isPlayer() ? "back__" : ""}sub`, undefined, true)
+        .addPokemonSprite(this, 0, 0, `pkmn__${this.isNearSide() ? "back__" : ""}sub`, undefined, true)
         .setOrigin(0.5, 1)
         .setRenderNodeRole("Submitter", globalScene.spriteSubmitter, {
           tone: [0.0, 0.0, 0.0, 0.0],
@@ -564,7 +566,32 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
     }
   }
 
-  abstract initBattleInfo(): void;
+  /** The near side faces away from the camera. Simulation ownership still uses isPlayer(). */
+  public isNearSide(): boolean {
+    return this.nearSide;
+  }
+
+  public initBattleInfo(): void {
+    if (!this.battleInfo) {
+      this.battleInfo = this.isNearSide() ? new PlayerBattleInfo() : new EnemyBattleInfo();
+      this.battleInfo.initInfo(this);
+    }
+    if (this.battleInfo instanceof EnemyBattleInfo && this.isEnemy()) {
+      this.battleInfo.updateBossSegments(this);
+    }
+  }
+
+  public updateEffectiveness(effectiveness?: string): void {
+    if (this.battleInfo instanceof EnemyBattleInfo) {
+      this.battleInfo.updateEffectiveness(effectiveness);
+    }
+  }
+
+  public toggleFlyout(visible: boolean): void {
+    if (this.battleInfo instanceof EnemyBattleInfo) {
+      this.battleInfo.toggleFlyout(visible);
+    }
+  }
 
   public isOnField(): boolean {
     if (!globalScene) {
@@ -799,7 +826,7 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
 
     if (this.isShiny(true)) {
       loadPromises.push(populateVariantColors(this, false, ignoreOverride));
-      if (this.isPlayer()) {
+      if (this.isNearSide()) {
         loadPromises.push(populateVariantColors(this, true, ignoreOverride));
       }
     }
@@ -892,14 +919,14 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
    */
   private getBackSpriteAssetRequests(ignoreOverride: boolean, useIllusion: boolean): AssetRequest[] {
     const requests: AssetRequest[] = [];
-    if (this.isPlayer() || this.getFusionSpeciesForm(false, useIllusion)) {
+    if (this.isNearSide() || this.getFusionSpeciesForm(false, useIllusion)) {
       requests.push(
         pokemonAtlasAsset(
           this.getBattleSpriteKey(true, ignoreOverride),
           this.getBattleSpriteAtlasPath(true, ignoreOverride),
           undefined,
           // Only the player's side shows its back sprite, so only it needs the animation
-          this.isPlayer() ? POKEMON_SPRITE_ANIM : null,
+          this.isNearSide() ? POKEMON_SPRITE_ANIM : null,
         ),
       );
     }
@@ -1017,7 +1044,7 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
 
   getBattleSpriteId(back?: boolean, ignoreOverride?: boolean): string {
     if (back === undefined) {
-      back = this.isPlayer();
+      back = this.isNearSide();
     }
 
     const formIndex = this.summonData.illusion?.formIndex ?? this.formIndex;
@@ -1056,7 +1083,7 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
 
   getFusionBattleSpriteId(back?: boolean, ignoreOverride?: boolean): string {
     if (back === undefined) {
-      back = this.isPlayer();
+      back = this.isNearSide();
     }
 
     const fusionFormIndex = this.summonData.illusion?.fusionFormIndex ?? this.fusionFormIndex;
@@ -1306,7 +1333,7 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
    * @see {@linkcode getFieldPositionOffset}
    */
   getSubstituteOffset(): [number, number] {
-    return this.isPlayer() ? [-30, 10] : [30, -10];
+    return this.isNearSide() ? [-30, 10] : [30, -10];
   }
 
   /**
@@ -3394,18 +3421,18 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
       const otherBattleInfo = globalScene.fieldUI
         .getAll()
         .slice(0, 4)
-        .find(ui => ui instanceof BattleInfo && (ui as BattleInfo) instanceof PlayerBattleInfo === this.isPlayer());
+        .find(ui => ui instanceof BattleInfo && (ui as BattleInfo) instanceof PlayerBattleInfo === this.isNearSide());
       if (!otherBattleInfo || !this.getFieldIndex()) {
         globalScene.fieldUI.sendToBack(this.battleInfo);
         globalScene.sendTextToBack(); // Push the top right text objects behind everything else
       } else {
         globalScene.fieldUI.moveAbove(this.battleInfo, otherBattleInfo);
       }
-      this.battleInfo.setX(this.battleInfo.x + (this.isPlayer() ? 150 : this.isBoss() ? -198 : -150));
+      this.battleInfo.setX(this.battleInfo.x + (this.isNearSide() ? 150 : this.isBoss() ? -198 : -150));
       this.battleInfo.setVisible(true);
       globalScene.tweens.add({
         targets: this.battleInfo,
-        x: this.isPlayer() ? "-=150" : `+=${this.isBoss() ? 246 : 150}`,
+        x: this.isNearSide() ? "-=150" : `+=${this.isBoss() ? 246 : 150}`,
         duration: 1000,
         ease: "Cubic.easeOut",
       });
@@ -3418,12 +3445,12 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
       if (this.battleInfo?.visible) {
         globalScene.tweens.add({
           targets: this.battleInfo,
-          x: this.isPlayer() ? "+=150" : `-=${this.isBoss() ? 246 : 150}`,
+          x: this.isNearSide() ? "+=150" : `-=${this.isBoss() ? 246 : 150}`,
           duration: 500,
           ease: "Cubic.easeIn",
           onComplete: () => {
             this.battleInfo.setVisible(false);
-            this.battleInfo.setX(this.battleInfo.x - (this.isPlayer() ? 150 : this.isBoss() ? -198 : -150));
+            this.battleInfo.setX(this.battleInfo.x - (this.isNearSide() ? 150 : this.isBoss() ? -198 : -150));
             resolve();
           },
         });
@@ -3487,7 +3514,7 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
   }
 
   getOpponentDescriptor(): string {
-    return this.isPlayer() ? i18next.t("arenaTag:opposingTeam") : i18next.t("arenaTag:yourTeam");
+    return this.isNearSide() ? i18next.t("arenaTag:opposingTeam") : i18next.t("arenaTag:yourTeam");
   }
 
   getAlly(): Pokemon | undefined {
@@ -6057,8 +6084,6 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
 }
 
 export class PlayerPokemon extends Pokemon {
-  declare protected battleInfo: PlayerBattleInfo;
-
   constructor(
     species: PokemonSpecies,
     level: number,
@@ -6071,7 +6096,7 @@ export class PlayerPokemon extends Pokemon {
     nature?: Nature,
     dataSource?: Pokemon | PokemonData,
   ) {
-    super(106, 148, species, level, abilityIndex, formIndex, gender, shiny, variant, ivs, nature, dataSource);
+    super(true, species, level, abilityIndex, formIndex, gender, shiny, variant, ivs, nature, dataSource);
 
     if (activeOverrides.STATUS_OVERRIDE) {
       this.status = new Status(activeOverrides.STATUS_OVERRIDE, 0, 4, 4);
@@ -6100,11 +6125,6 @@ export class PlayerPokemon extends Pokemon {
 
       applyChallenges(ChallengeType.MOVESET_MODIFY, this);
     }
-  }
-
-  initBattleInfo(): void {
-    this.battleInfo = new PlayerBattleInfo();
-    this.battleInfo.initInfo(this);
   }
 
   override isPlayer(): this is PlayerPokemon {
@@ -6639,6 +6659,9 @@ export class PlayerPokemon extends Pokemon {
    * @param lastLevel - The level of this Pokemon before the EXP increase
    */
   public async showExpGain(lastLevel: number): Promise<void> {
+    if (!(this.battleInfo instanceof PlayerBattleInfo)) {
+      return;
+    }
     await this.battleInfo.updatePokemonExpDisplay(
       this,
       lastLevel,
@@ -6668,7 +6691,6 @@ export class PlayerPokemon extends Pokemon {
 }
 
 export class EnemyPokemon extends Pokemon {
-  declare protected battleInfo: EnemyBattleInfo;
   public trainerSlot: TrainerSlot;
   public aiType: AiType;
   public bossSegments: number;
@@ -6688,8 +6710,7 @@ export class EnemyPokemon extends Pokemon {
     forRival = false,
   ) {
     super(
-      236,
-      84,
+      false,
       species,
       level,
       dataSource?.abilityIndex,
@@ -6771,16 +6792,6 @@ export class EnemyPokemon extends Pokemon {
     }
 
     this.aiType = boss || this.hasTrainer() ? AiType.SMART : AiType.SMART_RANDOM;
-  }
-
-  initBattleInfo(): void {
-    if (this.battleInfo) {
-      this.battleInfo.updateBossSegments(this);
-    } else {
-      this.battleInfo = new EnemyBattleInfo();
-      this.battleInfo.initInfo(this);
-      this.battleInfo.updateBossSegments(this);
-    }
   }
 
   /**
@@ -7286,7 +7297,9 @@ export class EnemyPokemon extends Pokemon {
       if (clearedBossSegmentIndex <= this.bossSegmentIndex) {
         this.handleBossSegmentCleared(clearedBossSegmentIndex);
       }
-      this.battleInfo.updateBossSegments(this);
+      if (this.battleInfo instanceof EnemyBattleInfo) {
+        this.battleInfo.updateBossSegments(this);
+      }
     }
 
     return ret;
@@ -7414,17 +7427,5 @@ export class EnemyPokemon extends Pokemon {
     }
 
     return ret;
-  }
-
-  /**
-   * Show or hide the type effectiveness multiplier window
-   * Passing undefined will hide the window
-   */
-  public updateEffectiveness(effectiveness?: string) {
-    this.battleInfo.updateEffectiveness(effectiveness);
-  }
-
-  public toggleFlyout(visible: boolean): void {
-    this.battleInfo.toggleFlyout(visible);
   }
 }

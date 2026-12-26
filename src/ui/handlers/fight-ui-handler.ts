@@ -290,7 +290,7 @@ export class FightUiHandler extends UiHandler implements InfoToggle {
     this.moveInfoOverlay.show(pokemonMove.getMove());
 
     pokemon.getOpponents().forEach(opponent => {
-      if (opponent.isEnemy()) {
+      if (!opponent.isNearSide()) {
         opponent.updateEffectiveness(this.getEffectivenessText(pokemon, opponent, pokemonMove));
       }
     });
@@ -432,7 +432,7 @@ export class FightUiHandler extends UiHandler implements InfoToggle {
       ?? (globalScene.phaseManager.getCurrentPhase() as CommandPhase).getPokemon()
     ).getOpponents();
     opponents.forEach(opponent => {
-      if (opponent.isEnemy()) {
+      if (!opponent.isNearSide()) {
         opponent.updateEffectiveness();
       }
     });

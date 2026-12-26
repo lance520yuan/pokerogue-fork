@@ -172,7 +172,9 @@ export class EncounterPhase extends BattlePhase {
 
     enemyParty.forEach((enemyPokemon, i) => {
       if (i < (battle.double ? 2 : 1)) {
-        enemyPokemon.setX(-66 + enemyPokemon.getFieldPositionOffset()[0]);
+        if (!battle.duel) {
+          enemyPokemon.setX(-66 + enemyPokemon.getFieldPositionOffset()[0]);
+        }
         enemyPokemon.fieldSetup(true);
       }
 
@@ -415,7 +417,8 @@ export class EncounterPhase extends BattlePhase {
       }
     }
 
-    const enemyField = globalScene.getEnemyField();
+    // In a duel both leads wait off-screen for their throws at their own field coordinates.
+    const enemyField = globalScene.currentBattle.duel ? [] : globalScene.getEnemyField();
     globalScene.tweens.add({
       targets: [
         globalScene.arenaEnemy,
@@ -507,10 +510,14 @@ export class EncounterPhase extends BattlePhase {
       const doSummon = () => {
         globalScene.currentBattle.started = true;
         audioManager.playBgm(undefined);
-        globalScene.pbTray.showPbTray(globalScene.getPlayerParty());
-        globalScene.pbTrayEnemy.showPbTray(globalScene.getEnemyParty());
+        const duel = globalScene.currentBattle.duel;
+        const guest = duel?.isLocalSide(false);
+        globalScene.pbTray.showPbTray(guest ? globalScene.getEnemyParty() : globalScene.getPlayerParty());
+        globalScene.pbTrayEnemy.showPbTray(guest ? globalScene.getPlayerParty() : globalScene.getEnemyParty());
         const doTrainerSummon = () => {
-          this.hideEnemyTrainer();
+          if (!duel) {
+            this.hideEnemyTrainer();
+          }
           const availablePartyMembers = globalScene.getEnemyParty().filter(p => !p.isFainted()).length;
           globalScene.phaseManager.unshiftNew("SummonPhase", 0, false);
           if (globalScene.currentBattle.double && availablePartyMembers > 1) {
@@ -518,10 +525,10 @@ export class EncounterPhase extends BattlePhase {
           }
           this.end();
         };
-        if (showEncounterMessage && !globalScene.currentBattle.duel) {
+        if (showEncounterMessage) {
           globalScene.ui.showText(
             this.getEncounterMessage(), //
-            { callback: doTrainerSummon, callbackDelay: 1500, prompt: true },
+            { callback: doTrainerSummon, callbackDelay: 1500, prompt: !duel },
           );
         } else {
           doTrainerSummon();

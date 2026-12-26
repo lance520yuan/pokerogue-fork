@@ -1,7 +1,10 @@
 import { ApiBase } from "#api/api-base";
+import type { PlayerGender } from "#enums/player-gender";
 
 export interface DuoPlayer {
   username: string;
+  /** Snapshotted when the duel team was locked. Older rooms may omit it. */
+  gender?: PlayerGender;
   starter: number | null;
   submitted: boolean;
   ready?: boolean;
@@ -123,7 +126,7 @@ export type DuoRequest =
   | { type: "create"; mode?: "duel" | "coop"; public?: boolean }
   | { type: "join" | "leave"; code: string }
   | { type: "ready"; code: string; starter: number }
-  | { type: "ready"; code: string; team: number[]; forms?: number[]; moves?: number[][] }
+  | { type: "ready"; code: string; team: number[]; forms?: number[]; moves?: number[][]; gender?: PlayerGender }
   | { type: "equip"; code: string; items: string[] }
   | { type: "action"; code: string; round: number; action: DuoAction | DuelAction | NativeAction };
 

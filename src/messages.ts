@@ -16,12 +16,13 @@ export function getPokemonNameWithAffix(pokemon: Pokemon | undefined, useIllusio
   }
 
   const pokemonName = pokemon.getNameToRender({ useIllusion });
-  if (!pokemon.isEnemy()) {
+  if (pokemon.isNearSide()) {
     return pokemonName;
   }
 
   // Even though the final boss is a "wild"/"trainerless" Pokemon, it uses "Foe" instead of "Wild"
-  const useFoePrefix = globalScene.currentBattle.isClassicFinalBoss || pokemon.hasTrainer();
+  const useFoePrefix =
+    globalScene.currentBattle.duel || globalScene.currentBattle.isClassicFinalBoss || pokemon.hasTrainer();
   const i18nkey = useFoePrefix ? "battle:foePokemonWithAffix" : "battle:wildPokemonWithAffix";
   return i18next.t(i18nkey, { pokemonName });
 }

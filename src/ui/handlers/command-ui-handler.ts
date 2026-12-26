@@ -16,6 +16,7 @@ import i18next from "i18next";
 
 export class CommandUiHandler extends UiHandler {
   private commandsContainer: Phaser.GameObjects.Container;
+  private readonly commandLabels: Phaser.GameObjects.Text[] = [];
   private cursorObj: Phaser.GameObjects.Image | null;
 
   private teraButton: Phaser.GameObjects.Sprite;
@@ -59,6 +60,7 @@ export class CommandUiHandler extends UiHandler {
         TextStyle.WINDOW_BATTLE_COMMAND,
       );
       commandText.setName(commands[c]);
+      this.commandLabels[c] = commandText;
       this.commandsContainer.add(commandText);
     }
   }
@@ -69,12 +71,11 @@ export class CommandUiHandler extends UiHandler {
     this.fieldIndex = args.length > 0 ? (args[0] as number) : 0;
 
     this.commandsContainer.setVisible(true);
-    if (globalScene.currentBattle.duel) {
-      const menu = this.commandsContainer.getAt(Command.BALL) as Phaser.GameObjects.Text;
-      const forfeit = this.commandsContainer.getAt(Command.RUN) as Phaser.GameObjects.Text;
-      menu.setText("菜单");
-      forfeit.setText("认输");
-    }
+    // The container also holds the Tera button and cursor, so its indices are not command IDs.
+    const duel = globalScene.currentBattle.duel;
+    this.commandLabels[Command.BALL].setText(duel ? "菜单" : i18next.t("commandUiHandler:ball"));
+    this.commandLabels[Command.POKEMON].setText(duel ? "换精灵" : i18next.t("commandUiHandler:pokemon"));
+    this.commandLabels[Command.RUN].setText(duel ? "认输" : i18next.t("commandUiHandler:run"));
 
     let commandPhase: CommandPhase;
     const currentPhase = globalScene.phaseManager.getCurrentPhase();

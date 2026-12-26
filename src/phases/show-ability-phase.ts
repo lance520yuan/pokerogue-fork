@@ -48,10 +48,12 @@ export class ShowAbilityPhase extends PokemonPhase {
       globalScene.currentBattle.lastEnemyInvolved = pokemon.getBattlerIndex() % 2;
     }
 
-    globalScene.abilityBar.showAbility(this.pokemonName, this.abilityName, this.passive, this.player).then(() => {
-      pokemon.revealAbility();
+    globalScene.abilityBar
+      .showAbility(this.pokemonName, this.abilityName, this.passive, pokemon.isNearSide())
+      .then(() => {
+        pokemon.revealAbility();
 
-      this.end();
-    });
+        this.end();
+      });
   }
 }

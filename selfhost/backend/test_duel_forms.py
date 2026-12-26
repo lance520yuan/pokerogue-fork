@@ -22,14 +22,37 @@ class DuelFormsTest(unittest.TestCase):
         data = {"dexData": {str(s): {"caughtAttr": 255} for s in species}}
         self.assertEqual(self.store.update_system_save(account.id, "", json.dumps(data))[0], 200)
 
-    def start_native(self):
+    def start_native(self, *, host=None, guest=None):
         code = self.ok("alpha", "create", mode="duel")["code"]
         self.ok("bravo", "join", code=code)
-        for user in ("alpha", "bravo"):
-            draft = self.ok(user, "ready", code=code, team=[1, 4], forms=[1, 6])["draft"]
-            items = test_duo_rooms.DuoRoomsTest.picks(draft)
+        for user, options in (("alpha", host), ("bravo", guest)):
+            ready = self.ok(user, "ready", code=code, team=[1, 4], forms=[1, 6], **(options or {}))
+            self.assertTrue(all("gender" not in player for player in ready["players"]))
+            items = test_duo_rooms.DuoRoomsTest.picks(ready["draft"])
             room = self.ok(user, "equip", code=code, items=items)
         return room
+
+    def test_duel_trainers_follow_the_authenticated_seats_on_reconnect(self):
+        account = self.store.authenticate(self.sessions["alpha"])
+        self.assertEqual(self.store.update_system_save(account.id, "", '{"gender":1}')[0], 200)
+        room = self.start_native(host={"gender": 2, "username": "impostor"}, guest={"gender": 1})
+        self.assertEqual(room["battle"]["engine"], "native")
+        self.assertEqual([(p["username"], p["gender"]) for p in room["players"]], [("alpha", 2), ("bravo", 1)])
+        self.stop()
+        self.start()
+        for user, opponent in (("alpha", ("bravo", 1)), ("bravo", ("alpha", 2))):
+            restored = self.ok(user, "state")
+            other = restored["players"][1 - restored["seat"]]
+            self.assertEqual((other["username"], other["gender"]), opponent)
+
+    def test_only_valid_duel_trainers_are_exposed_and_legacy_clients_use_their_save(self):
+        account = self.store.authenticate(self.sessions["bravo"])
+        self.assertEqual(self.store.update_system_save(account.id, "", '{"gender":2}')[0], 200)
+        room = self.start_native(host={"gender": True, "sprite": "invalid"})
+        host, guest = room["players"]
+        self.assertNotIn("gender", host)
+        self.assertNotIn("sprite", host)
+        self.assertEqual(guest["gender"], 2)
 
     def test_presets_keep_starters_and_restore_duel_choices(self):
         solo = {"slot": 0, "name": "上次出战", "team": [1, 4, 7]}

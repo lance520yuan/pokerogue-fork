@@ -2,7 +2,9 @@ import type { DuelRoom, NativeAction, NativeBattle } from "#api/duo-api";
 import { Gender } from "#data/gender";
 import { AbilityId } from "#enums/ability-id";
 import { BattleType } from "#enums/battle-type";
+import { BattlerIndex } from "#enums/battler-index";
 import { MoveId } from "#enums/move-id";
+import { PlayerGender } from "#enums/player-gender";
 import { PokemonType } from "#enums/pokemon-type";
 import { SpeciesId } from "#enums/species-id";
 import { UiMode } from "#enums/ui-mode";
@@ -10,6 +12,8 @@ import { GameManager } from "#test/framework/game-manager";
 import { duelForms, duelMoves, duelSpeciesId, duelSpeciesName } from "#ui/duo/evolutions";
 import { NativeDuel } from "#ui/duo/native-duel";
 import { setupNativeBattle } from "#ui/duo/native-setup";
+import { EnemyBattleInfo } from "#ui/enemy-battle-info";
+import { PlayerBattleInfo } from "#ui/player-battle-info";
 import Phaser from "phaser";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -61,8 +65,8 @@ describe("Native trainer duels", () => {
       draft: null,
       public: false,
       players: [
-        { username: "Host", starter: null, submitted: false },
-        { username: "Guest", starter: null, submitted: false },
+        { username: "Host", gender: PlayerGender.MALE, starter: null, submitted: false },
+        { username: "Guest", gender: PlayerGender.FEMALE, starter: null, submitted: false },
       ],
     };
     const duel = new NativeDuel(room, battle);
@@ -80,6 +84,49 @@ describe("Native trainer duels", () => {
     await game.phaseInterceptor.to("CommandPhase");
     await game.phaseInterceptor.to("CommandPhase", false);
   }
+
+  /** The local view can move both sprites, but must not change the deterministic battle order. */
+  function expectPerspective(seat: 0 | 1) {
+    const { scene } = game;
+    const host = scene.getPlayerField()[0];
+    const guest = scene.getEnemyField()[0];
+    const [near, far] = seat === 0 ? [host, guest] : [guest, host];
+    expect(host.getBattlerIndex()).toBe(BattlerIndex.PLAYER);
+    expect(guest.getBattlerIndex()).toBe(BattlerIndex.ENEMY);
+    expect(scene.currentBattle.duel?.pokemon).toBe(near);
+    expect(near.isNearSide()).toBe(true);
+    expect(far.isNearSide()).toBe(false);
+    expect(near.x).toBeLessThan(far.x);
+    expect(near.y).toBeGreaterThan(far.y);
+    expect(near.getBattleSpriteKey()).toBe(near.getBattleSpriteKey(true));
+    expect(far.getBattleSpriteKey()).toBe(far.getBattleSpriteKey(false));
+    expect(near.getBattleInfo()).toBeInstanceOf(PlayerBattleInfo);
+    expect(far.getBattleInfo()).toBeInstanceOf(EnemyBattleInfo);
+    expect(scene.currentBattle.trainer?.getName()).toBe(seat === 0 ? "Guest" : "Host");
+    expect(scene.currentBattle.trainer?.getKey()).toBe(seat === 0 ? "player_f" : "player_m");
+  }
+
+  it.each([0, 1] as const)("keeps the local view on seat %i through a guest's U-turn and both switches", async seat => {
+    const rosters = [
+      [member(SpeciesId.MAGIKARP, "leftovers", [MoveId.SPLASH]), member(SpeciesId.BULBASAUR)],
+      [member(SpeciesId.SPRIGATITO, "leftovers", [MoveId.U_TURN]), member(SpeciesId.RALTS), member(SpeciesId.SQUIRTLE)],
+    ];
+    const exchange = await start(seat, rosters, [
+      [action("fight"), action("fight")],
+      [action("auto"), action("switch", 2)],
+      [action("switch", 1), action("switch", 1)],
+    ]);
+    await game.phaseInterceptor.to("CommandPhase");
+    expectPerspective(seat);
+    await game.phaseInterceptor.to("CommandPhase", false);
+    expect(exchange).toHaveBeenLastCalledWith("switch-1");
+    expect(game.scene.getEnemyField()[0].species.speciesId).toBe(SpeciesId.SQUIRTLE);
+    expectPerspective(seat);
+    await playTurn();
+    expect(game.scene.getPlayerField()[0].species.speciesId).toBe(SpeciesId.BULBASAUR);
+    expect(game.scene.getEnemyField()[0].species.speciesId).toBe(SpeciesId.RALTS);
+    expectPerspective(seat);
+  });
 
   it("offers the original species, intermediate stages and valid branches without crossing regional lines", () => {
     expect(duelForms(SpeciesId.RALTS)).toEqual([
@@ -218,6 +265,7 @@ describe("Native trainer duels", () => {
       await playTurn();
       const party = seat ? game.scene.getEnemyParty() : game.scene.getPlayerParty();
       expect(party[0].species.speciesId).toBe(SpeciesId.BLASTOISE);
+      expectPerspective(seat);
       expect(party.find(p => p.species.speciesId === SpeciesId.BULBASAUR)?.hp).toBe(0);
       expect(exchange).toHaveBeenLastCalledWith(`switch-${seat}`);
       expect(game.phaseInterceptor.phaseLog).not.toContain("VictoryPhase");

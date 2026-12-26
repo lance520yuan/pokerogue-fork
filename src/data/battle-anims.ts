@@ -4,7 +4,7 @@ import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
 import { allMoves } from "#data/data-lists";
-import type { BattlerIndex } from "#enums/battler-index";
+import { BattlerIndex } from "#enums/battler-index";
 import { BattlerTagType } from "#enums/battler-tag-type";
 import { EncounterAnim } from "#enums/encounter-anims";
 import { AnimBlendType, AnimFocus, AnimFrameTarget, ChargeAnim, CommonAnim } from "#enums/move-anims-common";
@@ -398,7 +398,9 @@ class AnimTimedAddBgEvent extends AnimTimedBgEvent {
     moveAnim.bgSprite.setScale(1.25);
     moveAnim.bgSprite.setAlpha(this.opacity / 255);
     globalScene.field.add(moveAnim.bgSprite);
-    const fieldPokemon = globalScene.getEnemyPokemon(false) ?? globalScene.getPlayerPokemon(false);
+    const fieldPokemon = globalScene.currentBattle.duel?.isLocalSide(false)
+      ? (globalScene.getPlayerPokemon(false) ?? globalScene.getEnemyPokemon(false))
+      : (globalScene.getEnemyPokemon(false) ?? globalScene.getPlayerPokemon(false));
     if (priority != null) {
       globalScene.field.moveTo(moveAnim.bgSprite as Phaser.GameObjects.GameObject, priority);
     } else if (fieldPokemon?.isOnField()) {
@@ -895,7 +897,7 @@ export abstract class BattleAnim {
           target.y - target.getSubstituteOffset()[1],
         );
         targetSprite //
-          .setScale(target.getSpriteScale() * (target.isPlayer() ? 0.5 : 1))
+          .setScale(target.getSpriteScale() * (target.isNearSide() ? 0.5 : 1))
           .setAlpha(1);
       } else {
         // The Substitute doll is a field sprite, which has no `SpriteSubmitter` render node data (and no tone)
@@ -1001,7 +1003,9 @@ export abstract class BattleAnim {
 
                 if (priority === 0) {
                   // Place the sprite in front of the pokemon on the field.
-                  targetSprite = globalScene.getEnemyField().find(p => p) ?? globalScene.getPlayerField().find(p => p);
+                  targetSprite = globalScene.currentBattle.duel?.isLocalSide(false)
+                    ? (globalScene.getPlayerField().find(p => p) ?? globalScene.getEnemyField().find(p => p))
+                    : (globalScene.getEnemyField().find(p => p) ?? globalScene.getPlayerField().find(p => p));
                   moveFunc = globalScene.field.moveBelow;
                 } else if (priority === 2 && this.bgSprite) {
                   moveFunc = globalScene.field.moveAbove;
@@ -1093,7 +1097,7 @@ export abstract class BattleAnim {
             const isPokemonSprite = isUser || !targetSubstitute;
             const spriteSourceScale = isPokemonSprite
               ? spriteSource.parentContainer.scale
-              : target.getSpriteScale() * (target.isPlayer() ? 0.5 : 1);
+              : target.getSpriteScale() * (target.isNearSide() ? 0.5 : 1);
 
             let blendMode = Phaser.BlendModes.DIFFERENCE;
             if (frame.blendType === AnimBlendType.NORMAL) {
@@ -1380,11 +1384,11 @@ export class MoveAnim extends BattleAnim {
   getAnim(): AnimConfig {
     return moveAnims.get(this.move) instanceof AnimConfig
       ? (moveAnims.get(this.move) as AnimConfig)
-      : (moveAnims.get(this.move)?.[this.user?.isPlayer() ? 0 : 1] as AnimConfig);
+      : (moveAnims.get(this.move)?.[this.user?.isNearSide() ? 0 : 1] as AnimConfig);
   }
 
   isOppAnim(): boolean {
-    return !this.user?.isPlayer() && Array.isArray(moveAnims.get(this.move));
+    return !this.user?.isNearSide() && Array.isArray(moveAnims.get(this.move));
   }
 
   protected isHideUser(): boolean {
@@ -1400,19 +1404,20 @@ export class MoveChargeAnim extends MoveAnim {
   private chargeAnim: ChargeAnim;
 
   constructor(chargeAnim: ChargeAnim, move: MoveId, user: Pokemon) {
-    super(move, user, 0);
+    // Charge animations use the near battler as their anchor, including when the guest is local.
+    super(move, user, globalScene.currentBattle.duel?.isLocalSide(false) ? BattlerIndex.ENEMY : BattlerIndex.PLAYER);
 
     this.chargeAnim = chargeAnim;
   }
 
   isOppAnim(): boolean {
-    return !this.user?.isPlayer() && Array.isArray(chargeAnims.get(this.chargeAnim));
+    return !this.user?.isNearSide() && Array.isArray(chargeAnims.get(this.chargeAnim));
   }
 
   getAnim(): AnimConfig {
     return chargeAnims.get(this.chargeAnim) instanceof AnimConfig
       ? (chargeAnims.get(this.chargeAnim) as AnimConfig)
-      : (chargeAnims.get(this.chargeAnim)?.[this.user?.isPlayer() ? 0 : 1] as AnimConfig);
+      : (chargeAnims.get(this.chargeAnim)?.[this.user?.isNearSide() ? 0 : 1] as AnimConfig);
   }
 }
 

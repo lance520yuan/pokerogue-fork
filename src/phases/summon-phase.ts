@@ -85,15 +85,13 @@ export class SummonPhase extends PartyMemberPokemonPhase {
     const summonMember = this.getPokemon();
     await this.applyPreSummonEffects(summonMember);
 
-    if (this.player) {
+    if (summonMember.isNearSide()) {
       globalScene.ui.showText(
         i18next.t("battle:playerGo", {
           pokemonName: getPokemonNameWithAffix(summonMember),
         }),
       );
-      if (this.player) {
-        globalScene.pbTray.hide();
-      }
+      globalScene.pbTray.hide();
       globalScene.trainer.setTexture(`trainer_${settings.isPlayerFemale ? "f" : "m"}_back_pb`);
       globalScene.time.delayedCall(562, () => {
         globalScene.trainer.setFrame("2");
@@ -121,6 +119,10 @@ export class SummonPhase extends PartyMemberPokemonPhase {
         pokemonName,
       });
 
+      // The guest sends out first on both clients. Keep the opponent visible until their own throw.
+      if (globalScene.currentBattle.duel) {
+        this.hideEnemyTrainer();
+      }
       globalScene.pbTrayEnemy.hide();
       globalScene.ui.showText(message, { callback: () => this.summon() });
     } else if (globalScene.currentBattle.isBattleMysteryEncounter()) {
@@ -134,10 +136,11 @@ export class SummonPhase extends PartyMemberPokemonPhase {
    */
   summon(): void {
     const pokemon = this.getPokemon();
+    const near = pokemon.isNearSide();
 
     const pokeball = globalScene.addFieldSprite(
-      this.player ? 36 : 248,
-      this.player ? 80 : 44,
+      near ? 36 : 248,
+      near ? 80 : 44,
       "pb",
       getPokeballAtlasKey(pokemon.getPokeball(true)),
     );
@@ -161,31 +164,33 @@ export class SummonPhase extends PartyMemberPokemonPhase {
     globalScene.tweens.add({
       targets: pokeball,
       duration: 650,
-      x: (this.player ? 100 : 236) + fpOffset[0],
+      x: (near ? 100 : 236) + fpOffset[0],
     });
 
     globalScene.tweens.add({
       targets: pokeball,
       duration: 150,
       ease: "Cubic.easeOut",
-      y: (this.player ? 70 : 34) + fpOffset[1],
+      y: (near ? 70 : 34) + fpOffset[1],
       onComplete: () => {
         globalScene.tweens.add({
           targets: pokeball,
           duration: 500,
           ease: "Cubic.easeIn",
           angle: 1440,
-          y: (this.player ? 132 : 86) + fpOffset[1],
+          y: (near ? 132 : 86) + fpOffset[1],
           onComplete: () => {
             audioManager.playSound("se/pb_rel");
             pokeball.destroy();
             globalScene.add.existing(pokemon);
             globalScene.field.add(pokemon);
-            if (!this.player) {
-              const playerPokemon = globalScene.getPlayerPokemon() as Pokemon;
-              if (playerPokemon?.isOnField()) {
-                globalScene.field.moveBelow(pokemon, playerPokemon);
+            if (!near) {
+              const [nearPokemon] = pokemon.getOpponents();
+              if (nearPokemon) {
+                globalScene.field.moveBelow(pokemon, nearPokemon);
               }
+            }
+            if (!this.player) {
               globalScene.currentBattle.seenEnemyPartyMemberIds.add(pokemon.id);
             }
             globalScene.animations.addPokeballOpenParticles(pokemon.x, pokemon.y - 16, pokemon.getPokeball(true));

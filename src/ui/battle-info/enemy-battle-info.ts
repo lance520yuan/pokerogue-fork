@@ -3,7 +3,7 @@ import { settings } from "#app/global-settings-manager";
 import { Stat } from "#enums/stat";
 import { TextStyle } from "#enums/text-style";
 import { TypeHints } from "#enums/type-hints";
-import type { EnemyPokemon } from "#field/pokemon";
+import type { EnemyPokemon, Pokemon } from "#field/pokemon";
 import { BattleFlyout } from "#ui/battle-flyout";
 import type { BattleInfoParamList } from "#ui/battle-info";
 import { BattleInfo } from "#ui/battle-info";
@@ -104,7 +104,7 @@ export class EnemyBattleInfo extends BattleInfo {
     this.effectivenessContainer.add([this.effectivenessWindow, this.effectivenessText]);
   }
 
-  override initInfo(pokemon: EnemyPokemon): void {
+  override initInfo(pokemon: Pokemon): void {
     this.flyoutMenu.initInfo(pokemon);
     super.initInfo(pokemon);
 
@@ -147,8 +147,8 @@ export class EnemyBattleInfo extends BattleInfo {
       this.ownedIcon.setTint(0x808080);
     }
 
-    if (this.boss) {
-      this.updateBossSegmentDividers(pokemon as EnemyPokemon);
+    if (this.boss && pokemon.isEnemy()) {
+      this.updateBossSegmentDividers(pokemon);
     }
   }
 
@@ -245,12 +245,12 @@ export class EnemyBattleInfo extends BattleInfo {
     }
   }
 
-  override updateStatusIcon(pokemon: EnemyPokemon): void {
+  override updateStatusIcon(pokemon: Pokemon): void {
     super.updateStatusIcon(pokemon, (this.ownedIcon.visible ? 8 : 0) + (this.championRibbon.visible ? 8 : 0));
   }
 
   protected override updatePokemonHp(
-    pokemon: EnemyPokemon,
+    pokemon: Pokemon,
     resolve: (r: void | PromiseLike<void>) => void,
     instant?: boolean,
   ): void {

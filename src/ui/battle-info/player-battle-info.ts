@@ -4,7 +4,7 @@ import { settings } from "#app/global-settings-manager";
 import { getLevelRelExp, getLevelTotalExp } from "#data/exp";
 import { ExpGainsSpeed } from "#enums/exp-gains-speed";
 import { Stat } from "#enums/stat";
-import type { PlayerPokemon } from "#field/pokemon";
+import type { Pokemon } from "#field/pokemon";
 import type { BattleInfoParamList } from "#ui/battle-info";
 import { BattleInfo } from "#ui/battle-info";
 import { getLocalizedSpriteKey } from "#utils/common";
@@ -94,7 +94,7 @@ export class PlayerBattleInfo extends BattleInfo {
     this.expBarOffset = 0; // was the mask setup
   }
 
-  override initInfo(pokemon: PlayerPokemon): void {
+  override initInfo(pokemon: Pokemon): void {
     super.initInfo(pokemon);
     this.setHpNumbers(pokemon.hp, pokemon.getMaxHp());
     this.expBarOffset =
@@ -146,7 +146,7 @@ export class PlayerBattleInfo extends BattleInfo {
    * while the health bar is tweening.
    * @param pokemon - The Pokemon the health bar belongs to.
    */
-  protected override onHpTweenUpdate(pokemon: PlayerPokemon): void {
+  protected override onHpTweenUpdate(pokemon: Pokemon): void {
     const tweenHp = Math.ceil(this.hpBar.scaleX * pokemon.getMaxHp());
     this.setHpNumbers(tweenHp, pokemon.getMaxHp());
     this.lastHp = tweenHp;
@@ -159,7 +159,7 @@ export class PlayerBattleInfo extends BattleInfo {
    * @param lastLevel - The level the Pokemon was at before the update
    * @param lastLevelExp - The relative EXP the Pokemon had within its level before the update
    */
-  public async updatePokemonExpDisplay(pokemon: PlayerPokemon, lastLevel: number, skip: boolean): Promise<void> {
+  public async updatePokemonExpDisplay(pokemon: Pokemon, lastLevel: number, skip: boolean): Promise<void> {
     if (skip) {
       this.setLevelDisplay(pokemon.level);
       const relLevelExp = getLevelRelExp(pokemon.level + 1, pokemon.species.growthRate);
@@ -174,7 +174,7 @@ export class PlayerBattleInfo extends BattleInfo {
     await this.doUpdateExpAnimation(pokemon, pokemon.level, false);
   }
 
-  public override async updateInfo(pokemon: PlayerPokemon, instant?: boolean): Promise<void> {
+  public override async updateInfo(pokemon: Pokemon, instant?: boolean): Promise<void> {
     await super.updateInfo(pokemon, instant);
     this.updatePokemonExpDisplay(pokemon, pokemon.level, true);
   }
@@ -204,7 +204,7 @@ export class PlayerBattleInfo extends BattleInfo {
    * @param levelUp - Whether this invocation is a level up
    * @returns A promise that resolves when the animation is complete
    */
-  public async doUpdateExpAnimation(pokemon: PlayerPokemon, level: number, levelUp: boolean): Promise<void> {
+  public async doUpdateExpAnimation(pokemon: Pokemon, level: number, levelUp: boolean): Promise<void> {
     const lastLevel = levelUp ? level - 1 : level;
     const relLevelExp = getLevelRelExp(lastLevel + 1, pokemon.species.growthRate);
     const levelExp = levelUp ? relLevelExp : pokemon.levelExp;

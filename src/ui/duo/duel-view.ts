@@ -8,6 +8,7 @@ import {
   duoApi,
   type NativeBattle,
 } from "#api/duo-api";
+import { settings } from "#app/global-settings-manager";
 import { openTeamPicker } from "#ui/team-picker";
 import { backdrop, button, el } from "./elements";
 import { duelSpeciesName as speciesName } from "./evolutions";
@@ -124,7 +125,14 @@ export class DuelView {
     const lock = button(
       "hot ready",
       () =>
-        this.send({ type: "ready", code: room.code, team: this.team, forms: this.forms, moves: this.selectedMoves }),
+        this.send({
+          type: "ready",
+          code: room.code,
+          team: this.team,
+          forms: this.forms,
+          moves: this.selectedMoves,
+          gender: settings.general.playerGender,
+        }),
       "锁定队伍 · 抽道具",
     );
     const show = () => {

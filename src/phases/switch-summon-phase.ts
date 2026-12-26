@@ -56,17 +56,16 @@ export class SwitchSummonPhase extends SummonPhase {
         return;
       }
     }
-    if (!this.player) {
-      if (this.slotIndex === -1) {
-        this.slotIndex =
-          globalScene.currentBattle.trainer?.getNextSummonIndex(
-            this.fieldIndex ? TrainerSlot.TRAINER_PARTNER : TrainerSlot.TRAINER,
-          ) ?? -1;
-      }
-      if (this.slotIndex > -1) {
-        this.showEnemyTrainer(this.fieldIndex % 2 ? TrainerSlot.TRAINER_PARTNER : TrainerSlot.TRAINER);
-        globalScene.pbTrayEnemy.showPbTray(globalScene.getEnemyParty());
-      }
+    if (!this.player && this.slotIndex === -1) {
+      this.slotIndex =
+        globalScene.currentBattle.trainer?.getNextSummonIndex(
+          this.fieldIndex ? TrainerSlot.TRAINER_PARTNER : TrainerSlot.TRAINER,
+        ) ?? -1;
+    }
+    const near = globalScene.currentBattle.duel?.isLocalSide(this.player) ?? this.player;
+    if (!near && this.slotIndex > -1) {
+      this.showEnemyTrainer(this.fieldIndex % 2 ? TrainerSlot.TRAINER_PARTNER : TrainerSlot.TRAINER);
+      globalScene.pbTrayEnemy.showPbTray(this.getParty());
     }
 
     if (
@@ -74,7 +73,7 @@ export class SwitchSummonPhase extends SummonPhase {
       || (this.slotIndex !== -1
         && !(this.player ? globalScene.getPlayerParty() : globalScene.getEnemyParty())[this.slotIndex])
     ) {
-      if (this.player) {
+      if (near) {
         await this.switchAndSummon();
         return;
       }
@@ -102,7 +101,7 @@ export class SwitchSummonPhase extends SummonPhase {
     }
 
     globalScene.ui.showText(
-      this.player
+      near
         ? i18next.t("battle:playerComeBack", {
             pokemonName: getPokemonNameWithAffix(pokemon),
           })
@@ -214,7 +213,7 @@ export class SwitchSummonPhase extends SummonPhase {
       this.summon();
     };
 
-    if (this.player) {
+    if (switchedInPokemon.isNearSide()) {
       showTextAndSummon();
     } else {
       globalScene.time.delayedCall(1500, () => {
@@ -226,6 +225,10 @@ export class SwitchSummonPhase extends SummonPhase {
   }
 
   onEnd(): void {
+    // A duel can finish before a queued replacement, e.g. when both active Pokémon faint.
+    if (globalScene.currentBattle.duel && this.slotIndex < 1) {
+      return;
+    }
     super.onEnd();
 
     const pokemon = this.getPokemon();
@@ -233,7 +236,9 @@ export class SwitchSummonPhase extends SummonPhase {
     const moveId = globalScene.currentBattle.lastMove;
     const lastUsedMove = moveId ? allMoves[moveId] : undefined;
 
-    const currentCommand = globalScene.currentBattle.turnCommands[this.fieldIndex]?.command;
+    // Both trainers use field slot zero in a duel, but their commands occupy separate battler slots.
+    const commandIndex = globalScene.currentBattle.duel ? pokemon.getBattlerIndex() : this.fieldIndex;
+    const currentCommand = globalScene.currentBattle.turnCommands[commandIndex]?.command;
     const lastPokemonIsForceSwitchedAndNotFainted =
       SELF_SWITCH_MOVE_ATTRS.some(attr => lastUsedMove?.hasAttr(attr)) && !this.lastPokemon.isFainted();
     const lastPokemonHasForceSwitchAbAttr =
@@ -288,7 +293,7 @@ export class SwitchSummonPhase extends SummonPhase {
         pokemonName: getPokemonNameWithAffix(switchedInPokemon),
       });
     }
-    if (this.player) {
+    if (switchedInPokemon.isNearSide()) {
       // "Go! XYZ!"
       return i18next.t("battle:playerGo", {
         pokemonName: getPokemonNameWithAffix(switchedInPokemon),

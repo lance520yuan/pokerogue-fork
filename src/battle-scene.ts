@@ -2258,7 +2258,8 @@ export class BattleScene extends SceneBase {
   }
 
   updateUIPositions(): void {
-    const enemyModifierCount = this.enemyModifiers.filter(m => m.isIconVisible()).length;
+    const farModifiers = this.currentBattle?.duel?.isLocalSide(false) ? this.modifiers : this.enemyModifiers;
+    const enemyModifierCount = farModifiers.filter(m => m.isIconVisible()).length;
     const biomeWaveTextHeight = this.biomeWaveText.getBottomLeft().y - this.biomeWaveText.getTopLeft().y;
     this.biomeWaveText.setY(
       -this.scaledCanvas.height
@@ -2792,8 +2793,9 @@ export class BattleScene extends SceneBase {
     }
 
     this.updatePartyForModifiers(player ? this.getPlayerParty() : this.getEnemyParty(), instant);
-    (player ? this.modifierBar : this.enemyModifierBar).updateModifiers(modifiers);
-    if (!player) {
+    const nearSide = this.currentBattle?.duel?.isLocalSide(player) ?? player;
+    (nearSide ? this.modifierBar : this.enemyModifierBar).updateModifiers(modifiers);
+    if (!nearSide) {
       this.updateUIPositions();
     }
   }

@@ -10,17 +10,16 @@ import { BiomeId } from "#enums/biome-id";
 import { MoveCategory } from "#enums/move-category";
 import { Nature } from "#enums/nature";
 import { TrainerSlot } from "#enums/trainer-slot";
-import { TrainerType } from "#enums/trainer-type";
-import { TrainerVariant } from "#enums/trainer-variant";
 import type { Pokemon } from "#field/pokemon";
-import { Trainer } from "#field/trainer";
 import { PokemonHeldItemModifierType } from "#modifiers/modifier-type";
 import { generateModifierType } from "#mystery-encounters/encounter-phase-utils";
 import { PokemonData } from "#system/pokemon-data";
 import type { StarterMoveset } from "#types/save-data";
 import { randSeedInt, randSeedItem } from "#utils/common";
 import { getEnumValues } from "#utils/enums";
+import { DuelTrainer } from "./duel-trainer";
 import { duelFormIndex, duelMoves, duelSpeciesId, matchesDuelBranch } from "./evolutions";
+import type { NativeDuel } from "./native-duel";
 
 interface DuelMember {
   species: number;
@@ -145,7 +144,7 @@ async function equip(pokemon: Pokemon, item: DuelMember["item"]): Promise<void> 
 }
 
 /** Both clients simulate seat 0 as player. The caller owns the isolated game data and starts the phase queue. */
-export async function setupNativeBattle({ seed, rosters }: NativeSetup): Promise<void> {
+export async function setupNativeBattle({ seed, rosters }: NativeSetup, duel?: NativeDuel): Promise<void> {
   await globalScene.loadBiomeAssets(BiomeId.TOWN);
   globalScene.reset();
   globalScene.disableMenu = true;
@@ -154,7 +153,7 @@ export async function setupNativeBattle({ seed, rosters }: NativeSetup): Promise
   globalScene.lastSavePlayTime = 0;
   globalScene.setSeed(seed);
   globalScene.resetSeed(1);
-  const trainer = new Trainer(TrainerType.YOUNGSTER, TrainerVariant.DEFAULT, 0);
+  const trainer = new DuelTrainer(duel?.opponent);
   globalScene.field.add(trainer);
   const battle = new Battle(globalScene.gameMode, {
     waveIndex: 1,
@@ -162,6 +161,10 @@ export async function setupNativeBattle({ seed, rosters }: NativeSetup): Promise
     trainer,
     double: false,
   });
+  // The viewer determines sprite atlases and HP panels at party construction time.
+  if (duel) {
+    battle.duel = duel;
+  }
   globalScene.currentBattle = battle;
   battle.battleSeed = seed;
   battle.enemyLevels = rosters[1].map(() => LEVEL);

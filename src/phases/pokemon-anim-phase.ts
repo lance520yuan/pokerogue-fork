@@ -63,7 +63,7 @@ export class PokemonAnimPhase extends BattlePhase {
       const sprite = globalScene.addFieldSprite(
         this.pokemon.x + this.pokemon.getSprite().x,
         this.pokemon.y + this.pokemon.getSprite().y,
-        `pkmn${this.pokemon.isPlayer() ? "__back" : ""}__sub`,
+        `pkmn${this.pokemon.isNearSide() ? "__back" : ""}__sub`,
       );
       sprite.setOrigin(0.5, 1);
       globalScene.field.add(sprite);
@@ -71,7 +71,7 @@ export class PokemonAnimPhase extends BattlePhase {
     };
 
     const [subSprite, subTintSprite] = [getSprite(), getSprite()];
-    const subScale = this.pokemon.getSpriteScale() * (this.pokemon.isPlayer() ? 0.5 : 1);
+    const subScale = this.pokemon.getSpriteScale() * (this.pokemon.isNearSide() ? 0.5 : 1);
 
     subSprite //
       .setVisible(false)
@@ -81,7 +81,7 @@ export class PokemonAnimPhase extends BattlePhase {
       .setTintMode(Phaser.TintModes.FILL)
       .setScale(0.01);
 
-    if (this.pokemon.isPlayer()) {
+    if (this.pokemon.isNearSide()) {
       globalScene.field.bringToTop(this.pokemon);
     }
 
@@ -198,7 +198,7 @@ export class PokemonAnimPhase extends BattlePhase {
       const sprite = globalScene.addFieldSprite(
         subSprite.x,
         subSprite.y,
-        `pkmn${this.pokemon.isPlayer() ? "__back" : ""}__sub`,
+        `pkmn${this.pokemon.isNearSide() ? "__back" : ""}__sub`,
       );
       sprite.setOrigin(0.5, 1);
       globalScene.field.add(sprite);
@@ -206,7 +206,7 @@ export class PokemonAnimPhase extends BattlePhase {
     };
 
     const subTintSprite = getSprite();
-    const subScale = this.pokemon.getSpriteScale() * (this.pokemon.isPlayer() ? 0.5 : 1);
+    const subScale = this.pokemon.getSpriteScale() * (this.pokemon.isNearSide() ? 0.5 : 1);
     subTintSprite //
       .setAlpha(0)
       .setTint(0xffffff)
@@ -317,7 +317,7 @@ export class PokemonAnimPhase extends BattlePhase {
         ease: "Linear",
       },
       y: {
-        value: (this.pokemon.isPlayer() ? 100 : 65) + sourceFpOffset[1],
+        value: (this.pokemon.isNearSide() ? 100 : 65) + sourceFpOffset[1],
         ease: "Sine.easeOut",
       },
       onComplete: () => {

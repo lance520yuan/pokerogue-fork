@@ -27,7 +27,7 @@ export function getSpriteId(pokemon: Pokemon, ignoreOverride?: boolean): string 
 
 export function getBattleSpriteId(pokemon: Pokemon, back?: boolean, ignoreOverride = false): string {
   if (back === undefined) {
-    back = pokemon.isPlayer();
+    back = pokemon.isNearSide();
   }
   return pokemon
     .getSpeciesForm(ignoreOverride)

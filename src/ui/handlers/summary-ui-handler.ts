@@ -17,7 +17,7 @@ import { getStatKey, PERMANENT_STATS, Stat } from "#enums/stat";
 import { StatusEffect } from "#enums/status-effect";
 import { TextStyle } from "#enums/text-style";
 import { UiMode } from "#enums/ui-mode";
-import type { PlayerPokemon } from "#field/pokemon";
+import type { PlayerPokemon, Pokemon } from "#field/pokemon";
 import { modifierSortFunc, PokemonHeldItemModifier } from "#modifiers/modifier";
 import type { Move } from "#moves/move";
 import type { PokemonMove } from "#moves/pokemon-move";
@@ -118,7 +118,7 @@ export class SummaryUiHandler extends UiHandler {
   private descriptionScrollTween: Phaser.Tweens.Tween | null;
   private moveCursorBlinkTimer: Phaser.Time.TimerEvent | null;
 
-  private pokemon: PlayerPokemon | null;
+  private pokemon: Pokemon | null;
   private playerParty: boolean;
   /**This is set to false when checking the summary of a freshly caught Pokemon as it is not part of a player's party yet but still needs to display its items*/
   private newMove: Move | null;
@@ -329,7 +329,7 @@ export class SummaryUiHandler extends UiHandler {
 
   show(
     args: [
-      pokemon: PlayerPokemon,
+      pokemon: Pokemon,
       uiMode?: SummaryUiMode.DEFAULT,
       startPage?: Page,
       selectCallback?: (cursor: number) => void,
@@ -347,7 +347,7 @@ export class SummaryUiHandler extends UiHandler {
   ): boolean;
   show(
     args: [
-      pokemon: PlayerPokemon,
+      pokemon: Pokemon,
       uiMode?: SummaryUiMode,
       startPage?: Page | Move,
       callback?: (cursor: number) => void,
@@ -363,9 +363,10 @@ export class SummaryUiHandler extends UiHandler {
      * args[3] : contains the function executed when the user exits out of Summary UI
      * args[4] : optional boolean used to determine if the Pokemon is part of the player's party or not (defaults to true, necessary for PR #2921 to display all relevant information)
      */
-    this.pokemon = args[0] as PlayerPokemon;
+    this.pokemon = args[0];
     this.summaryUiMode = (args[1] as SummaryUiMode) ?? SummaryUiMode.DEFAULT;
-    this.playerParty = args[4] ?? true;
+    // Held items are stored by simulation side, even when the guest views their own party.
+    this.playerParty = globalScene.currentBattle?.duel ? this.pokemon.isPlayer() : (args[4] ?? true);
     globalScene.ui.bringToTop(this.summaryContainer);
 
     this.summaryContainer.setVisible(true);
@@ -546,6 +547,10 @@ export class SummaryUiHandler extends UiHandler {
     if (this.moveSelect) {
       if (button === Button.ACTION) {
         if (this.pokemon && this.moveCursor < this.pokemon.moveset.length) {
+          // Both clients replay moves by slot. Keep descriptions accessible without editing the team.
+          if (globalScene.currentBattle?.duel) {
+            return this.processInput(Button.CANCEL);
+          }
           if (this.summaryUiMode === SummaryUiMode.LEARN_MOVE) {
             this.moveSelectFunction?.(this.moveCursor);
           } else if (this.selectedMoveIndex === -1) {
@@ -740,9 +745,9 @@ export class SummaryUiHandler extends UiHandler {
             break;
           }
           const isDown = button === Button.DOWN;
-          const party = globalScene.getPlayerParty();
+          const party: Pokemon[] = globalScene.currentBattle?.duel?.party ?? globalScene.getPlayerParty();
           const partyMemberIndex = this.pokemon ? party.indexOf(this.pokemon) : -1;
-          if ((isDown && partyMemberIndex < party.length - 1) || (!isDown && partyMemberIndex)) {
+          if (partyMemberIndex >= 0 && (isDown ? partyMemberIndex < party.length - 1 : partyMemberIndex > 0)) {
             const page = this.cursor;
             this.clear();
             this.show([party[partyMemberIndex + (isDown ? 1 : -1)], this.summaryUiMode, page]);

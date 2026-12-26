@@ -11,18 +11,25 @@
 .native-duel {
   position: fixed;
   top: max(0.28em, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
+  left: max(7vw, 50vw - 76dvh, env(safe-area-inset-left));
   z-index: 10000;
   display: flex;
   align-items: center;
   padding: 0.12em 0.22em 0.12em 0.68em;
   gap: 0.75em;
   white-space: nowrap;
-  max-width: 97vw;
+  max-width: min(54vw, 93dvh);
+  width: max-content;
+  box-sizing: border-box;
 }
 .native-duel .duel-status {
   color: #8fe8cc;
+  flex-shrink: 0;
+}
+.native-duel .duel-opponent {
+  max-width: 10em;
+}
+.native-duel :is(.duel-status, .duel-opponent) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -38,7 +45,16 @@
   cursor: pointer;
   touch-action: manipulation;
 }
+.native-duel .duel-swap {
+  color: #1b203e;
+  background: #ffd078;
+}
+.native-duel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 .native-panel {
+  box-sizing: border-box;
   padding: 1em;
   min-width: min(90vw, 23em);
   max-height: 94dvh;
@@ -55,15 +71,6 @@
 .native-panel :is(h2, p) {
   margin: 0.3em 0;
 }
-.native-panel .reserve {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.3em;
-}
-.native-panel button:disabled {
-  opacity: 0.48;
-}
 .native-panel button:focus-visible {
   outline: 2px solid #f4c270;
 }
@@ -76,7 +83,29 @@
 }
 @media (orientation: portrait) {
   .native-duel {
-    width: max-content;
     top: max(1em, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 97vw;
   }
+}
+
+@media (max-width: 560px) {
+  .native-duel {
+    gap: 0.4em;
+    padding-left: 0.4em;
+    font-size: 12px;
+  }
+  .native-duel button {
+    padding: 0.6em 0.5em;
+  }
+}
+@media (max-width: 620px) and (orientation: landscape) {
+  .native-duel .duel-opponent {
+    display: none;
+  }
+}
+
+body:has(#touchControls:is([data-ui-mode="PARTY"], [data-ui-mode="SUMMARY"])) .native-duel {
+  display: none;
 }

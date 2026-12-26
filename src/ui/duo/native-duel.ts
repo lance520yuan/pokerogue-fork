@@ -1,14 +1,16 @@
-import { type DuelRoom, duoApi, type NativeAction, type NativeBattle } from "#api/duo-api";
+import { type DuelRoom, type DuoPlayer, duoApi, type NativeAction, type NativeBattle } from "#api/duo-api";
 import type { TurnCommand } from "#app/battle";
 import { globalScene } from "#app/global-scene";
 import { BattlerIndex } from "#enums/battler-index";
 import { Command } from "#enums/command";
 import { MoveId } from "#enums/move-id";
 import { isIgnorePP, isVirtual, MoveUseMode } from "#enums/move-use-mode";
+import { PartyUiMode } from "#enums/party-ui-mode";
 import { UiMode } from "#enums/ui-mode";
 import type { Pokemon } from "#field/pokemon";
 import { getMoveTargets } from "#moves/move-utils";
 import { GameData } from "#system/game-data";
+import { PartyUiHandler } from "#ui/party-ui-handler";
 import { button, el } from "./elements";
 import { setupNativeBattle } from "./native-setup";
 import "./native-duel.css";
@@ -81,7 +83,12 @@ function turnCommand(seat: Side, input: Input): TurnCommand {
   if (forced) {
     return { command: Command.FIGHT, move: forced };
   }
-  if (input.move === "switch" && party(seat)[input.index]?.hp > 0 && !pokemon.isTrapped()) {
+  if (
+    input.move === "switch"
+    && input.index > 0
+    && party(seat)[input.index]?.isAllowedInBattle()
+    && pokemon.canSwitch()
+  ) {
     return { command: Command.POKEMON, cursor: input.index, args: [false] };
   }
   const moves = pokemon.getMoveset();
@@ -95,22 +102,22 @@ function turnCommand(seat: Side, input: Input): TurnCommand {
 }
 
 /**
- * Both browsers use the same trainer encounter. Keeping the host on the near side on both
- * screens preserves speed ties, move targeting and the order of seeded random draws.
- * Only the local command menu changes sides. TurnStartPhase still runs all battle effects.
+ * Both browsers use the same trainer encounter. Seat zero always owns the engine
+ * player slot for turn ordering, targeting and seeded rolls. Each client draws its own team
+ * on the near side, including the guest controlling the engine enemy slot.
  */
 export class NativeDuel {
   private readonly seat: Side;
+  public readonly opponent: DuoPlayer | null;
   private readonly code: string;
   private readonly hud = el("section", "native-duel");
   private readonly status = el("span", "duel-status");
-  private readonly health = el("span", "duel-hp");
   private readonly swap = button(
     "duel-swap",
     () => {
       this.handleCommand(Command.POKEMON, 0);
     },
-    "换人",
+    "换精灵",
   );
   private readonly panel = el("dialog", "native-panel");
   private readonly tools = button("duel-tools", () => this.menu(), "对战菜单");
@@ -126,18 +133,18 @@ export class NativeDuel {
   constructor(room: DuelRoom, battle: NativeBattle) {
     this.battle = battle;
     this.seat = room.seat;
+    this.opponent = room.players[this.seat === 0 ? 1 : 0];
     this.code = room.code;
     this.committed = !!room.players[room.seat]?.submitted;
     this.hud.id = "native-duel";
     this.hud.dataset.seat = String(this.seat);
     this.hud.append(
-      el("strong", "", this.seat ? "2P · 右上" : "1P · 左下"),
-      this.health,
+      el("strong", "duel-opponent", `对手 · ${this.opponent?.username ?? "训练师"}`),
       this.status,
       this.swap,
       this.tools,
     );
-    this.swap.hidden = true;
+    this.swap.disabled = true;
     this.panel.onkeydown = e => {
       e.stopPropagation();
       const options = Array.from(this.panel.querySelectorAll<HTMLButtonElement>("button:enabled"));
@@ -152,8 +159,17 @@ export class NativeDuel {
     };
   }
 
+  /** Map engine ownership to this viewer's side without changing either party's simulation index. */
+  public isLocalSide(player: boolean): boolean {
+    return player === (this.seat === 0);
+  }
+
+  public get party(): Pokemon[] {
+    return party(this.seat);
+  }
+
   public get pokemon(): Pokemon {
-    return party(this.seat)[0];
+    return this.party[0];
   }
 
   public async start(): Promise<void> {
@@ -169,8 +185,7 @@ export class NativeDuel {
       await scene.ui.setMode(UiMode.MESSAGE);
       scene.ui.clearText();
       scene.gameData = new ExhibitionData(true);
-      await setupNativeBattle(this.battle);
-      scene.currentBattle.duel = this;
+      await setupNativeBattle(this.battle, this);
       this.status.textContent = "Lv.50";
       scene.phaseManager.shiftPhase();
     } catch (error) {
@@ -264,8 +279,7 @@ export class NativeDuel {
       return;
     }
     this.selecting = false;
-    this.swap.hidden = true;
-    this.health.textContent = "";
+    this.swap.disabled = true;
     this.input = { move, index };
     this.panel.close();
     globalScene.ui.setMode(UiMode.MESSAGE);
@@ -281,10 +295,6 @@ export class NativeDuel {
       return true;
     }
     if (command === Command.POKEMON) {
-      if (this.pokemon.isTrapped()) {
-        this.status.textContent = "当前无法换人";
-        return false;
-      }
       this.showParty(false);
       return true;
     }
@@ -301,22 +311,23 @@ export class NativeDuel {
     return true;
   }
 
-  private showParty(required: boolean): void {
-    const members = party(this.seat).map((p, i) => {
-      const choice = button(
-        "reserve",
-        () => this.submit("switch", i),
-        el("span", "", p.getNameToRender()),
-        el("small", "", `Lv.${p.level}　${p.hp}/${p.getMaxHp()}${i ? "" : " · 场上"}`),
-      );
-      choice.disabled = i === 0 || p.hp <= 0;
-      choice.dataset.index = String(i);
-      return choice;
-    });
-    if (!required) {
-      members.push(button("back", () => this.panel.close(), "返回"));
+  /** The command phase has checked the outgoing Pokémon. Forced replacements bypass trapping. */
+  public submitSwitch(index: number): boolean {
+    if (!this.selecting || index < 1 || !this.party[index]?.isAllowedInBattle()) {
+      return false;
     }
-    this.show("选择出战成员", members, !required);
+    this.submit("switch", index);
+    return true;
+  }
+
+  private showParty(required: boolean): void {
+    globalScene.ui.setMode(
+      UiMode.PARTY,
+      required ? PartyUiMode.FAINT_SWITCH : PartyUiMode.SWITCH,
+      0,
+      required ? (slot: number) => this.submit("switch", slot) : null,
+      PartyUiHandler.FilterNonFainted,
+    );
   }
 
   public checkWinner(): boolean {
@@ -333,7 +344,7 @@ export class NativeDuel {
 
   public async replacement(player: boolean): Promise<number> {
     const side = player ? 0 : 1;
-    const reserve = party(side).findIndex((p, i) => i > 0 && p.hp > 0);
+    const reserve = party(side).findIndex((p, i) => i > 0 && p.isAllowedInBattle());
     if (reserve === -1 || !party(1 - side).some(p => p.hp > 0)) {
       return -1;
     }
@@ -352,7 +363,7 @@ export class NativeDuel {
       return -1;
     }
     const { move, index } = pair[side];
-    return move === "switch" && party(side)[index]?.hp > 0 ? index : reserve;
+    return move === "switch" && index > 0 && party(side)[index]?.isAllowedInBattle() ? index : reserve;
   }
 
   private replaying(): boolean {
@@ -373,12 +384,9 @@ export class NativeDuel {
         this.submit("auto");
       } else {
         this.selecting = true;
-        this.swap.hidden = !party(this.seat)
-          .slice(1)
-          .some(member => member.hp > 0);
-        this.health.textContent = `HP ${this.pokemon.hp}/${this.pokemon.getMaxHp()}`;
+        this.swap.disabled = false;
         globalScene.ui.clearText();
-        await globalScene.ui.setMode(UiMode.FIGHT, 0);
+        await globalScene.ui.setMode(UiMode.COMMAND, 0);
       }
     }
     const pair = await this.exchange("turn");
@@ -415,6 +423,9 @@ export class NativeDuel {
           ? { type: "action" as const, code: this.code, round: seq + 1, action }
           : { type: "state" as const };
         const next = await duoApi.send(request, AbortSignal.timeout(9000));
+        if (inspect) {
+          this.status.textContent = this.input || this.committed ? "已提交 · 等待对手" : this.notice;
+        }
         inspect = false;
         if (this.leaving) {
           return null;

@@ -91,7 +91,7 @@ def _unlocked(system: dict, species: int) -> bool:
     return type(attr) is int and attr > 0
 
 
-def _check_team(conn: sqlite3.Connection, account_id: int, payload: dict) -> dict:
+def _check_team(conn: sqlite3.Connection, account_id: int, payload: dict, *, include_trainer: bool = False) -> dict:
     team = payload.get("team")
     options = {}
     try:
@@ -110,6 +110,13 @@ def _check_team(conn: sqlite3.Connection, account_id: int, payload: dict) -> dic
     system = json.loads(row["data"]) if row else {}
     if not all(_unlocked(system, species) for species in team):
         raise RoomError("locked_starter", 403)
+    if include_trainer:
+        # A local trainer change can be newer than the last cloud save. Only accept
+        # PlayerGender.MALE / FEMALE, never a client-supplied name or sprite key.
+        for gender in (payload.get("gender"), system.get("gender")):
+            if type(gender) is int and gender in (1, 2):
+                options["gender"] = gender
+                break
     return options
 
 
@@ -191,6 +198,8 @@ def _view(code: str, seat: int, room: dict, expiry: int) -> dict:
         }
         if mode == "duel":
             public["ready"] = "items" in player
+            if room["battle"] and "gender" in player:
+                public["gender"] = player["gender"]
             if seat == index and "offers" in player:
                 draft = {"team": player.get("forms", player["team"]), "offers": player["offers"]}
         players.append(public)
@@ -212,7 +221,7 @@ def _ready(conn: sqlite3.Connection, account_id: int, room: dict, seat: int, pay
     if room.get("mode") == "duel":
         if "team" in players[seat]:
             raise RoomError("already_ready")
-        options = _check_team(conn, account_id, payload)
+        options = _check_team(conn, account_id, payload, include_trainer=True)
         team = payload["team"]
         players[seat].update(options)
         players[seat]["team"] = team

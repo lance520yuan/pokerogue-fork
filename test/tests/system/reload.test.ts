@@ -41,6 +41,21 @@ describe("Reload", () => {
     expect(game.scene.gameMode.storyTutorialEnabled).toBe(false);
   });
 
+  it("keeps the seeded route of an old save despite a preview URL", async () => {
+    await game.classicMode.startBattle(SpeciesId.FEEBAS);
+    const expected = game.scene.gameMode.getStoryRoute(true);
+    game.scene.gameMode.storyRouteKey = undefined;
+    await game.scene.gameData.saveAll(true);
+    const originalUrl = window.location.href;
+    try {
+      window.history.replaceState({}, "", "?storyRoute=serena");
+      await game.reload.reloadSession();
+      expect(game.scene.gameMode.getStoryRoute()).toBe(expected);
+    } finally {
+      window.history.replaceState({}, "", originalUrl);
+    }
+  });
+
   it("should not have RNG inconsistencies in a Classic run", async () => {
     await game.classicMode.startBattle(SpeciesId.FEEBAS);
 

@@ -268,7 +268,7 @@ export class GameMode implements GameModeConfig {
     }
   }
 
-  getStoryRoute(): StoryRoute | null {
+  getStoryRoute(ignorePreview = false): StoryRoute | null {
     if (!this.isClassic) {
       return null;
     }
@@ -276,7 +276,7 @@ export class GameMode implements GameModeConfig {
     if (chosen) {
       return chosen;
     }
-    if (import.meta.env.DEV && typeof window !== "undefined") {
+    if (!ignorePreview && import.meta.env.DEV && typeof window !== "undefined") {
       const requested = new URLSearchParams(window.location.search).get("storyRoute");
       const previewRoute = storyRoutes.find(route => route.hero === requested || route.key === requested);
       if (previewRoute) {

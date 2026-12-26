@@ -902,6 +902,9 @@ export class GameData {
 
     globalScene.setSeed(fromSession.seed || globalScene.game.config.seed[0]);
     globalScene.resetSeed();
+    if (globalScene.gameMode.isClassic && !globalScene.gameMode.storyRouteKey) {
+      globalScene.gameMode.storyRouteKey = globalScene.gameMode.getStoryRoute(true)?.key;
+    }
 
     console.log("Seed:", globalScene.seed);
 

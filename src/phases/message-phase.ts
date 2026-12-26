@@ -31,7 +31,8 @@ export class MessagePhase extends Phase {
     super.start();
 
     const { phaseManager, ui } = globalScene;
-    const { callbackDelay, prompt, promptDelay, speaker } = this;
+    const { callbackDelay, promptDelay, speaker } = this;
+    const prompt = !globalScene.currentBattle?.duel && this.prompt;
 
     if (this.text.includes("$")) {
       const pokename: string[] = [];

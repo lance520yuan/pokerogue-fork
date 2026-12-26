@@ -69,6 +69,12 @@ export class CommandUiHandler extends UiHandler {
     this.fieldIndex = args.length > 0 ? (args[0] as number) : 0;
 
     this.commandsContainer.setVisible(true);
+    if (globalScene.currentBattle.duel) {
+      const menu = this.commandsContainer.getAt(Command.BALL) as Phaser.GameObjects.Text;
+      const forfeit = this.commandsContainer.getAt(Command.RUN) as Phaser.GameObjects.Text;
+      menu.setText("菜单");
+      forfeit.setText("认输");
+    }
 
     let commandPhase: CommandPhase;
     const currentPhase = globalScene.phaseManager.getCurrentPhase();
@@ -89,7 +95,8 @@ export class CommandUiHandler extends UiHandler {
     }
     this.toggleTeraButton();
 
-    const pokemonName = commandPhase.getPokemon().getNameToRender({ prependFormName: false });
+    const active = globalScene.currentBattle.duel?.pokemon ?? commandPhase.getPokemon();
+    const pokemonName = active.getNameToRender({ prependFormName: false });
     const messageHandler = this.getUi().getMessageHandler();
     messageHandler.bg.setVisible(true);
     messageHandler.commandWindow.setVisible(true);
@@ -115,6 +122,9 @@ export class CommandUiHandler extends UiHandler {
 
     if (button === Button.CANCEL || button === Button.ACTION) {
       if (button === Button.ACTION) {
+        if (globalScene.currentBattle.duel && cursor !== Command.FIGHT) {
+          return globalScene.currentBattle.duel.handleCommand(cursor, 0);
+        }
         switch (cursor) {
           // Fight
           case Command.FIGHT:
@@ -193,6 +203,9 @@ export class CommandUiHandler extends UiHandler {
   }
 
   canTera(): boolean {
+    if (globalScene.currentBattle.duel) {
+      return false;
+    }
     const activePokemon = globalScene.getField()[this.fieldIndex];
     const currentTeras = globalScene.arena.playerTerasUsed;
     const canTera = activePokemon.isPlayer() && canTerastallize(activePokemon);

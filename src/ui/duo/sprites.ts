@@ -1,5 +1,6 @@
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { getCachedUrl } from "#utils/fetch-utils";
+import { duelFormIndex, duelSpeciesId } from "./evolutions";
 
 interface Frame {
   filename: string;
@@ -15,7 +16,10 @@ async function loadSprite(key: string) {
   image.src = getCachedUrl(`${base}.png`);
   const [atlas] = await Promise.all([fetch(getCachedUrl(`${base}.json`)).then(r => r.json()), image.decode()]);
   // Both atlas formats occur in the starter pool. Packing order isn't playback order.
-  const frames: Frame[] = atlas.textures?.[0].frames ?? atlas.frames;
+  const raw = atlas.textures?.[0].frames ?? atlas.frames;
+  const frames: Frame[] = Array.isArray(raw)
+    ? raw
+    : Object.entries(raw as Record<string, Frame>).map(([filename, frame]) => ({ ...frame, filename }));
   frames.sort((a, b) => a.filename.localeCompare(b.filename));
   return { image, frames };
 }
@@ -41,7 +45,8 @@ export class DuoSprites {
   public add(species: number, back = false, form?: string): HTMLCanvasElement {
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
-    const spriteId = form ?? speciesDataRegistry.getSpecies(species).getBaseSpriteKey(false, 0);
+    const spriteId =
+      form ?? speciesDataRegistry.getSpecies(duelSpeciesId(species)).getBaseSpriteKey(false, duelFormIndex(species));
     const key = back ? `back/${spriteId}` : spriteId;
     const sprite = this.cache.get(key) ?? loadSprite(key);
     this.cache.set(key, sprite);

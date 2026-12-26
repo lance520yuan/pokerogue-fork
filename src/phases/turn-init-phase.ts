@@ -14,6 +14,9 @@ export class TurnInitPhase extends FieldPhase {
 
   public override start(): void {
     super.start();
+    if (globalScene.currentBattle.duel?.checkWinner()) {
+      return;
+    }
 
     globalScene.getPlayerField().forEach(p => {
       // If this pokemon is in play and evolved into something illegal under the current challenge, force a switch
@@ -66,7 +69,7 @@ export class TurnInitPhase extends FieldPhase {
 
         if (pokemon.isPlayer()) {
           globalScene.phaseManager.pushNew("CommandPhase", i);
-        } else {
+        } else if (!globalScene.currentBattle.duel) {
           globalScene.phaseManager.pushNew("EnemyCommandPhase", i - BattlerIndex.ENEMY);
         }
       }

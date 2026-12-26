@@ -6,22 +6,21 @@ import {
   type DuelRoom,
   type DuoRequest,
   duoApi,
+  type NativeBattle,
 } from "#api/duo-api";
-import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { openTeamPicker } from "#ui/team-picker";
 import { backdrop, button, el } from "./elements";
+import { duelSpeciesName as speciesName } from "./evolutions";
 import type { DuoSprites } from "./sprites";
 import "./duel.css";
-
-function speciesName(id: number): string {
-  return speciesDataRegistry.getSpecies(id).getName();
-}
 
 export class DuelView {
   private readonly sprites: DuoSprites;
   private readonly send: (request: DuoRequest) => void;
   private readonly popup: (title: string, lines: string[]) => void;
   private team: number[] = [];
+  private forms: number[] = [];
+  private selectedMoves: number[][] = [];
   private items: (DuelItem | undefined)[] = [];
   private focus = 0;
   private refreshTimer = 0;
@@ -45,6 +44,8 @@ export class DuelView {
 
   public reset(): void {
     this.team = [];
+    this.forms = [];
+    this.selectedMoves = [];
     this.items = [];
     this.focus = 0;
     this.showBench = false;
@@ -122,7 +123,8 @@ export class DuelView {
     const preview = el("div", "team-preview");
     const lock = button(
       "hot ready",
-      () => this.send({ type: "ready", code: room.code, team: this.team }),
+      () =>
+        this.send({ type: "ready", code: room.code, team: this.team, forms: this.forms, moves: this.selectedMoves }),
       "锁定队伍 · 抽道具",
     );
     const show = () => {
@@ -132,12 +134,17 @@ export class DuelView {
         return;
       }
       preview.replaceChildren(
-        ...this.team.map((id, i) =>
+        ...this.forms.map((id, i) =>
           el(
             "div",
             "preview-member",
             this.sprites.add(id),
             el("small", "", i === 0 ? `首发 · ${speciesName(id)}` : speciesName(id)),
+            el(
+              "small",
+              "",
+              this.selectedMoves[i]?.length ? `Lv.50 · 已配 ${this.selectedMoves[i].length} 招` : "Lv.50 · 自动配招",
+            ),
           ),
         ),
       );
@@ -147,12 +154,16 @@ export class DuelView {
       () =>
         openTeamPicker({
           current: this.team,
+          forms: this.forms,
+          moves: this.selectedMoves,
           duel: true,
-          onPick: ids => {
+          onPick: (ids, forms, moves) => {
             if (ids.length === 0) {
               return "请选择至少一只宝可梦";
             }
             this.team = ids;
+            this.forms = forms;
+            this.selectedMoves = moves;
             this.focus = 0;
             // The opponent may have joined while the picker was open.
             this.renderSelection?.();
@@ -168,8 +179,8 @@ export class DuelView {
       "duel-selection",
       preview,
       el("div", "actions", pick, lock),
-      el("small", "", "1 至 6 只，依次上场。锁定后每只可从 3 件道具中选择 1 件。"),
-      el("small", "", "双方同时出招，换人优先。第 9 回合起场地会持续造成伤害。"),
+      el("small", "", "每队 1 至 6 只，统一 50 级。可在常用队伍中选择进化形态和招式。"),
+      el("small", "", "锁定后每只选 1 件道具，每队最多 1 个 Mega 和 1 个超极巨化。"),
     );
   }
 
@@ -246,7 +257,17 @@ export class DuelView {
     );
   }
 
-  public battle(room: DuelRoom, battle: DuelBattle, previous?: DuelBattle | null): HTMLElement {
+  public battle(
+    room: DuelRoom,
+    battle: DuelBattle | NativeBattle,
+    previous?: DuelBattle | NativeBattle | null,
+  ): HTMLElement {
+    if (battle.engine === "native") {
+      return el("p", "center", "正在进入对战…");
+    }
+    if (previous?.engine === "native") {
+      previous = null;
+    }
     if (battle.phase !== "battle") {
       return this.result(room, battle);
     }

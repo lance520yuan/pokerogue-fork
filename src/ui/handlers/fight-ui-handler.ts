@@ -11,7 +11,7 @@ import { PokemonType } from "#enums/pokemon-type";
 import { TextStyle } from "#enums/text-style";
 import { TypeHints } from "#enums/type-hints";
 import { UiMode } from "#enums/ui-mode";
-import type { EnemyPokemon, Pokemon } from "#field/pokemon";
+import type { Pokemon } from "#field/pokemon";
 import type { PokemonMove } from "#moves/pokemon-move";
 import type { CommandPhase } from "#phases/command-phase";
 import { MoveInfoOverlay } from "#ui/move-info-overlay";
@@ -128,7 +128,9 @@ export class FightUiHandler extends UiHandler implements InfoToggle {
     messageHandler.bg.setVisible(false);
     messageHandler.commandWindow.setVisible(false);
     messageHandler.movesWindowContainer.setVisible(true);
-    const pokemon = (globalScene.phaseManager.getCurrentPhase() as CommandPhase).getPokemon();
+    const pokemon =
+      globalScene.currentBattle.duel?.pokemon
+      ?? (globalScene.phaseManager.getCurrentPhase() as CommandPhase).getPokemon();
     if (pokemon.summonData.turnCount <= 1) {
       this.setCursor(0);
     } else {
@@ -251,7 +253,9 @@ export class FightUiHandler extends UiHandler implements InfoToggle {
    * @param cursor - The cursor position to set the move info for
    */
   private setMoveInfo(cursor: number): void {
-    const pokemon = (globalScene.phaseManager.getCurrentPhase() as CommandPhase).getPokemon();
+    const pokemon =
+      globalScene.currentBattle.duel?.pokemon
+      ?? (globalScene.phaseManager.getCurrentPhase() as CommandPhase).getPokemon();
     const moveset = pokemon.getMoveset();
 
     const hasMove = cursor < moveset.length;
@@ -286,7 +290,9 @@ export class FightUiHandler extends UiHandler implements InfoToggle {
     this.moveInfoOverlay.show(pokemonMove.getMove());
 
     pokemon.getOpponents().forEach(opponent => {
-      (opponent as EnemyPokemon).updateEffectiveness(this.getEffectivenessText(pokemon, opponent, pokemonMove));
+      if (opponent.isEnemy()) {
+        opponent.updateEffectiveness(this.getEffectivenessText(pokemon, opponent, pokemonMove));
+      }
     });
   }
 
@@ -340,7 +346,9 @@ export class FightUiHandler extends UiHandler implements InfoToggle {
   }
 
   displayMoves() {
-    const pokemon = (globalScene.phaseManager.getCurrentPhase() as CommandPhase).getPokemon();
+    const pokemon =
+      globalScene.currentBattle.duel?.pokemon
+      ?? (globalScene.phaseManager.getCurrentPhase() as CommandPhase).getPokemon();
     const moveset = pokemon.getMoveset();
 
     for (let moveIndex = 0; moveIndex < 4; moveIndex++) {
@@ -419,9 +427,14 @@ export class FightUiHandler extends UiHandler implements InfoToggle {
   clearMoves() {
     this.movesContainer.removeAll(true);
 
-    const opponents = (globalScene.phaseManager.getCurrentPhase() as CommandPhase).getPokemon().getOpponents();
+    const opponents = (
+      globalScene.currentBattle.duel?.pokemon
+      ?? (globalScene.phaseManager.getCurrentPhase() as CommandPhase).getPokemon()
+    ).getOpponents();
     opponents.forEach(opponent => {
-      (opponent as EnemyPokemon).updateEffectiveness();
+      if (opponent.isEnemy()) {
+        opponent.updateEffectiveness();
+      }
     });
   }
 

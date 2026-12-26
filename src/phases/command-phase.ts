@@ -173,6 +173,10 @@ export class CommandPhase extends FieldPhase {
 
     globalScene.updateGameInfo();
     this.resetCursorIfNeeded();
+    if (globalScene.currentBattle.duel) {
+      globalScene.currentBattle.duel.choose(() => this.end());
+      return;
+    }
 
     if (this.fieldIndex) {
       this.handleFieldIndexLogic();
@@ -625,6 +629,9 @@ export class CommandPhase extends FieldPhase {
     useMode: boolean | MoveUseMode = false,
     move?: TurnMove,
   ): boolean {
+    if (globalScene.currentBattle.duel) {
+      return globalScene.currentBattle.duel.handleCommand(command, cursor);
+    }
     let success = false;
 
     switch (command) {

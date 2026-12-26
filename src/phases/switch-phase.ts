@@ -37,6 +37,12 @@ export class SwitchPhase extends BattlePhase {
 
   start() {
     super.start();
+    if (globalScene.currentBattle.duel) {
+      if (this.isModal) {
+        globalScene.phaseManager.unshiftNew("SwitchSummonPhase", this.switchType, 0, -1, this.doReturn);
+      }
+      return super.end();
+    }
 
     // Skip modal switch if impossible (no remaining party members that aren't already in battle)
     if (this.isModal && globalScene.getPokemonAllowedInBattle().every(p => p.isOnField())) {

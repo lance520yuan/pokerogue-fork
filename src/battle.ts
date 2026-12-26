@@ -25,6 +25,7 @@ import { trainerConfigs } from "#trainers/trainer-config";
 import type { AssetRef } from "#types/asset-set";
 import type { NewBattleResolvedProps } from "#types/new-battle-props";
 import type { TurnMove } from "#types/turn-move";
+import type { NativeDuel } from "#ui/duo/native-duel";
 import {
   isBetween,
   NumberHolder,
@@ -59,6 +60,8 @@ interface TurnCommands {
 }
 
 export class Battle {
+  /** Present only while two human trainers control this encounter. */
+  public duel?: NativeDuel;
   protected gameMode: GameMode;
   public waveIndex: number;
   public battleType: BattleType;

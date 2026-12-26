@@ -518,7 +518,7 @@ export class EncounterPhase extends BattlePhase {
           }
           this.end();
         };
-        if (showEncounterMessage) {
+        if (showEncounterMessage && !globalScene.currentBattle.duel) {
           globalScene.ui.showText(
             this.getEncounterMessage(), //
             { callback: doTrainerSummon, callbackDelay: 1500, prompt: true },
@@ -528,7 +528,7 @@ export class EncounterPhase extends BattlePhase {
         }
       };
 
-      const encounterMessages = trainer?.getEncounterMessages() ?? [];
+      const encounterMessages = globalScene.currentBattle.duel ? [] : (trainer?.getEncounterMessages() ?? []);
 
       if (encounterMessages.length === 0) {
         doSummon();
@@ -698,6 +698,11 @@ export class EncounterPhase extends BattlePhase {
           }
         }
       }
+    }
+    if (globalScene.currentBattle.duel) {
+      globalScene.phaseManager.pushNew("InitEncounterPhase");
+      super.end();
+      return;
     }
     handleTutorial(Tutorial.BATTLE_BASICS)
       .then(() => handleTutorial(Tutorial.ACCESS_MENU))

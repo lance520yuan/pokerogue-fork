@@ -56,6 +56,7 @@ export interface DuelFighter extends Fighter {
 }
 
 export interface DuelBattle {
+  engine?: "classic";
   phase: "battle" | "won" | "draw";
   winner: 0 | 1 | null;
   active: [number, number];
@@ -63,6 +64,23 @@ export interface DuelBattle {
   turn: number;
   pressure: number;
   log: string[];
+}
+
+export interface NativeAction {
+  move: "fight" | "switch" | "auto" | "finish";
+  index: number;
+  state: string;
+}
+
+export interface NativeBattle {
+  engine: "native";
+  phase: "battle" | "won" | "draw";
+  winner: 0 | 1 | null;
+  seed: string;
+  turn: number;
+  rosters: { species: number; item: DuelItem; moves: number[] }[][];
+  history: [NativeAction, NativeAction][];
+  desync?: boolean;
 }
 
 interface RoomInfo {
@@ -76,7 +94,7 @@ export type DuelRoom = RoomInfo & {
   mode: "duel";
   public: boolean;
   draft: { team: number[]; offers: DuelItem[][] } | null;
-  battle: DuelBattle | null;
+  battle: DuelBattle | NativeBattle | null;
 };
 export interface PublicLobby {
   code: string;
@@ -88,6 +106,8 @@ export interface TeamPreset {
   slot: number;
   name: string;
   team: number[];
+  forms?: number[];
+  moves?: number[][];
 }
 
 export type TeamRequest =
@@ -103,9 +123,9 @@ export type DuoRequest =
   | { type: "create"; mode?: "duel" | "coop"; public?: boolean }
   | { type: "join" | "leave"; code: string }
   | { type: "ready"; code: string; starter: number }
-  | { type: "ready"; code: string; team: number[] }
+  | { type: "ready"; code: string; team: number[]; forms?: number[]; moves?: number[][] }
   | { type: "equip"; code: string; items: string[] }
-  | { type: "action"; code: string; round: number; action: DuoAction | DuelAction };
+  | { type: "action"; code: string; round: number; action: DuoAction | DuelAction | NativeAction };
 
 class DuoApi extends ApiBase {
   async send(request: DuoRequest, signal: AbortSignal): Promise<DuoRoom | null>;

@@ -13,17 +13,28 @@ function key(): string {
   return `team-presets-v1/${owner}`;
 }
 
+function validIds(ids: number[], max: number): boolean {
+  return (
+    Array.isArray(ids)
+    && ids.length <= max
+    && ids.every(id => Number.isInteger(id) && id > 0)
+    && new Set(ids).size === ids.length
+  );
+}
+
 function validPreset(preset: TeamPreset): boolean {
   return (
     Number.isInteger(preset?.slot)
     && preset.slot >= 0
     && preset.slot <= TEAM_SLOTS
     && typeof preset.name === "string"
-    && Array.isArray(preset.team)
+    && validIds(preset.team, 6)
     && preset.team.length > 0
-    && preset.team.length <= 6
-    && preset.team.every(id => Number.isInteger(id) && id > 0)
-    && new Set(preset.team).size === preset.team.length
+    && (preset.forms === undefined || (validIds(preset.forms, 6) && preset.forms.length === preset.team.length))
+    && (preset.moves === undefined
+      || (Array.isArray(preset.moves)
+        && preset.moves.length === preset.team.length
+        && preset.moves.every(ids => validIds(ids, 4))))
   );
 }
 
@@ -46,8 +57,11 @@ function cache(teams: TeamPreset[]): void {
   }
 }
 
-/** A team stores the ordered picks. The starter screen resolves their current unlocked preferences. */
+/** Store starter IDs for solo play alongside optional duel evolutions and movesets. */
 export async function teamRequest(request: TeamRequest): Promise<TeamPreset[]> {
+  if (request.type === "save-team" && !validPreset(request)) {
+    throw new Error("invalid_team");
+  }
   if (cloudTeams()) {
     const owner = key();
     const { teams } = await duoApi.send(request, AbortSignal.timeout(10000));
@@ -63,8 +77,8 @@ export async function teamRequest(request: TeamRequest): Promise<TeamPreset[]> {
   }
   const next = presets.filter(preset => preset.slot !== request.slot);
   if (request.type === "save-team") {
-    const { slot, name, team } = request;
-    next.push({ slot, name, team });
+    const { type: _type, ...preset } = request;
+    next.push(preset);
   }
   next.sort((a, b) => a.slot - b.slot);
   cache(next);

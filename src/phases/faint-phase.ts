@@ -161,7 +161,20 @@ export class FaintPhase extends PokemonPhase {
       }
     }
 
-    if (this.player) {
+    if (globalScene.currentBattle.duel) {
+      // Both seats replace fainted members themselves. No run XP, rewards or game over.
+      const side = this.player ? globalScene.getPlayerParty() : globalScene.getEnemyParty();
+      if (side.some(member => member.hp > 0)) {
+        globalScene.phaseManager.pushNew(
+          "SwitchSummonPhase",
+          SwitchType.SWITCH,
+          this.fieldIndex,
+          -1,
+          false,
+          this.player,
+        );
+      }
+    } else if (this.player) {
       /** The total number of Pokemon in the player's party that can legally fight */
       const legalPlayerPokemon = globalScene.getPokemonAllowedInBattle();
       /** The total number of legal player Pokemon that aren't currently on the field */

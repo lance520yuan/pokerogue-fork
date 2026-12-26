@@ -11,6 +11,9 @@ _catalog = json.loads(Path(__file__).with_name("duel_species.json").read_text(en
 DEFAULT_STARTERS = frozenset(_catalog["defaults"])
 SPECIES = {int(key): row for key, row in _catalog["species"].items()}
 _FORMS = {int(key): rows for key, rows in _catalog["changes"].items()}
+EVOLUTIONS = {int(key): row for key, row in _catalog["evolutions"].items()}
+_TRANSFORMS = {int(key): rows for key, rows in _catalog["evolvedChanges"].items()}
+_MOVES = {int(key): frozenset(row) for key, row in _catalog["moves"].items()}
 _TYPES = _catalog["types"]
 _CHART = _catalog["chart"]
 _SKILLS = ("猛撞", "爆裂拳", "风刃", "毒刺", "地裂", "落石", "虫鸣", "暗影球", "铁头",
@@ -26,6 +29,39 @@ def validate_team(ids: list[int]) -> None:
         raise ValueError("invalid_team")
 
 
+def validate_forms(team: list[int], forms: list[int]) -> None:
+    validate_team(team)
+    if not isinstance(forms, list) or len(forms) != len(team):
+        raise ValueError("invalid_team")
+    for starter, species in zip(team, forms):
+        if type(species) is not int or species not in EVOLUTIONS[starter]:
+            raise ValueError("invalid_team")
+    # A branch with an alternate form still occupies the same species slot.
+    species_ids = {key if key < 1_000_000 else (key - 1_000_000) // 100 for key in forms}
+    if len(species_ids) != len(forms):
+        raise ValueError("invalid_team")
+
+
+def validate_moves(forms: list[int], moves: list[list[int]]) -> None:
+    if not isinstance(moves, list) or len(moves) != len(forms):
+        raise ValueError("invalid_team")
+    for species, picks in zip(forms, moves):
+        if not isinstance(picks, list) or len(picks) > 4:
+            raise ValueError("invalid_team")
+        if any(type(key) is not int or key not in _MOVES[species] for key in picks) or len(set(picks)) != len(picks):
+            raise ValueError("invalid_team")
+
+
+_NATIVE_HELD = {
+    "focus_band": ("气势头带", "遭受致命伤时有机会保留 1 点 HP"),
+    "quick_claw": ("先制之爪", "相同优先度下有机会先出招"),
+    "kings_rock": ("王者之证", "原本不会使对手畏缩的攻击有机会造成畏缩"),
+    "leftovers": ("吃剩的东西", "每回合结束时回复少量 HP"),
+    "shell_bell": ("贝壳之铃", "攻击命中后按造成的伤害回复 HP"),
+    "sitrus": ("文柚果", "HP 不足时自动食用，回复 HP"),
+}
+
+# Existing rooms may still have a locked draft using the original items.
 _HELD = {
     "band": ("力量头带", "攻击力 +5，普攻和技能同时增强"),
     "vest": ("突击背心", "生命上限 +25"),
@@ -50,39 +86,53 @@ def _item(item_id: str, row: list) -> dict:
                 description=f"变为{row[0]}，{bonus}")
 
 
-def roll_items(team: list[int]) -> list[list[dict]]:
+def roll_items(team: list[int], forms: list[int] | None = None) -> list[list[dict]]:
     """Roll once at team lock. Each eligible form family gets one slot before general items."""
-    validate_team(team)
+    if forms is not None:
+        validate_forms(team, forms)
+    else:
+        validate_team(team)
+    held = _NATIVE_HELD if forms is not None else _HELD
+    changes = _TRANSFORMS if forms is not None else _FORMS
     result = []
-    for species in team:
+    for species in forms if forms is not None else team:
         choices = []
-        forms = _FORMS.get(species, [])
+        options = changes.get(species, [])
         for family in ("mega:", "gigantamax:"):
-            eligible = [row for row in forms if _form_id(row).startswith(family)]
+            eligible = [row for row in options if _form_id(row).startswith(family)]
             if eligible:
                 selected = secrets.choice(eligible)
-                choices.append(_item(_form_id(selected), selected))
-        pool = list(_HELD)
+                item = _item(_form_id(selected), selected)
+                if forms is not None:
+                    item["description"] = f"以{selected[0]}的形态出战"
+                choices.append(item)
+        pool = list(held)
         while len(choices) < 3:
             key = secrets.choice(pool)
             pool.remove(key)
-            choices.append(_item(key, SPECIES[species]))
+            name, description = held[key]
+            choices.append(dict(id=key, kind="held", name=name, description=description))
         result.append(choices)
     return result
 
 
-def validate_items(team: list[int], items: list[str]) -> None:
+def validate_items(team: list[int], items: list[str], forms: list[int] | None = None) -> None:
     """Check compatibility and per-player transformation budgets independently from the offer check."""
-    validate_team(team)
+    if forms is not None:
+        validate_forms(team, forms)
+    else:
+        validate_team(team)
+    held = _NATIVE_HELD if forms is not None else _HELD
+    changes = _TRANSFORMS if forms is not None else _FORMS
     if not isinstance(items, list) or len(items) != len(team):
         raise ValueError("invalid_item")
     used = set()
-    for species, key in zip(team, items):
+    for species, key in zip(forms if forms is not None else team, items):
         if not isinstance(key, str):
             raise ValueError("invalid_item")
-        if key in _HELD:
+        if key in held:
             continue
-        if not any(key == _form_id(row) for row in _FORMS.get(species, [])):
+        if not any(key == _form_id(row) for row in changes.get(species, [])):
             raise ValueError("invalid_item")
         kind = key.split(":")[0]
         if kind in used:

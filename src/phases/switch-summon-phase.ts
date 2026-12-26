@@ -27,7 +27,7 @@ const SELF_SWITCH_MOVE_ATTRS = ["ForceSwitchOutAttr", "PartingShotAttr"] as cons
 export class SwitchSummonPhase extends SummonPhase {
   public readonly phaseName: "SwitchSummonPhase" | "ReturnPhase" = "SwitchSummonPhase";
   private readonly switchType: SwitchType;
-  private readonly slotIndex: number;
+  private slotIndex: number;
   private readonly doReturn: boolean;
 
   private lastPokemon: Pokemon;
@@ -49,12 +49,19 @@ export class SwitchSummonPhase extends SummonPhase {
   }
 
   protected async preSummon(): Promise<void> {
+    if (this.slotIndex === -1 && globalScene.currentBattle.duel) {
+      this.slotIndex = await globalScene.currentBattle.duel.replacement(this.player);
+      if (this.slotIndex < 1) {
+        this.end();
+        return;
+      }
+    }
     if (!this.player) {
       if (this.slotIndex === -1) {
-        //@ts-expect-error
-        this.slotIndex = globalScene.currentBattle.trainer?.getNextSummonIndex(
-          this.fieldIndex ? TrainerSlot.TRAINER_PARTNER : TrainerSlot.TRAINER,
-        ); // TODO: what would be the default trainer-slot fallback?
+        this.slotIndex =
+          globalScene.currentBattle.trainer?.getNextSummonIndex(
+            this.fieldIndex ? TrainerSlot.TRAINER_PARTNER : TrainerSlot.TRAINER,
+          ) ?? -1;
       }
       if (this.slotIndex > -1) {
         this.showEnemyTrainer(this.fieldIndex % 2 ? TrainerSlot.TRAINER_PARTNER : TrainerSlot.TRAINER);

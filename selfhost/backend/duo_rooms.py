@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import sqlite3
 import time
@@ -19,6 +20,14 @@ HEARTBEAT_INTERVAL = 60
 TEAM_OPERATIONS = {"teams", "save-team", "delete-team"}
 OPERATIONS = {"state", "create", "lobbies", "join", "ready", "equip", "action", "leave"} | TEAM_OPERATIONS
 RESULTS = {"won", "lost", "draw"}
+LEGACY_HELD_ITEMS = {
+    "band": "kings_rock",
+    "vest": "focus_band",
+    "claw": "quick_claw",
+    "orb": "shell_bell",
+    "helmet": "leftovers",
+    "berry": "sitrus",
+}
 
 
 class RoomError(Exception):
@@ -51,10 +60,17 @@ def initialize(conn: sqlite3.Connection) -> None:
             slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 7),
             name TEXT NOT NULL,
             team TEXT NOT NULL,
+            duel TEXT,
             PRIMARY KEY (account_id, slot)
         );
         """
     )
+    # Keep the solo starter list intact on upgrade. Serialize the check and ALTER
+    # in case more than one server starts against the same database.
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not any(row[1] == "duel" for row in conn.execute("PRAGMA table_info(team_presets)")):
+            conn.execute("ALTER TABLE team_presets ADD COLUMN duel TEXT")
 
 
 def _unlocked(system: dict, species: int) -> bool:
@@ -75,15 +91,26 @@ def _unlocked(system: dict, species: int) -> bool:
     return type(attr) is int and attr > 0
 
 
-def _check_team(conn: sqlite3.Connection, account_id: int, team: Any) -> None:
+def _check_team(conn: sqlite3.Connection, account_id: int, payload: dict) -> dict:
+    team = payload.get("team")
+    options = {}
     try:
         duel_battle.validate_team(team)
+        if "forms" in payload:
+            duel_battle.validate_forms(team, payload["forms"])
+            options["forms"] = payload["forms"]
+        if "moves" in payload:
+            if "forms" not in options:
+                raise RoomError("invalid_team", 400)
+            duel_battle.validate_moves(options["forms"], payload["moves"])
+            options["moves"] = payload["moves"]
     except ValueError as exc:
         raise RoomError("invalid_team", 400) from exc
     row = conn.execute("SELECT data FROM system_saves WHERE account_id = ?", (account_id,)).fetchone()
     system = json.loads(row["data"]) if row else {}
     if not all(_unlocked(system, species) for species in team):
         raise RoomError("locked_starter", 403)
+    return options
 
 
 def _presets(conn: sqlite3.Connection, account_id: int, operation: str, payload: dict) -> dict:
@@ -99,17 +126,23 @@ def _presets(conn: sqlite3.Connection, account_id: int, operation: str, payload:
             name = raw_name.strip() if isinstance(raw_name, str) else ""
             if not 1 <= len(name) <= 20 or not name.isprintable():
                 raise RoomError("invalid_name", 400)
-            team = payload.get("team")
-            _check_team(conn, account_id, team)
+            options = _check_team(conn, account_id, payload)
             conn.execute(
-                """INSERT INTO team_presets (account_id, slot, name, team) VALUES (?, ?, ?, ?)
-                   ON CONFLICT(account_id, slot) DO UPDATE SET name = excluded.name, team = excluded.team""",
-                (account_id, slot, name, json.dumps(team)),
+                """INSERT INTO team_presets (account_id, slot, name, team, duel) VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(account_id, slot) DO UPDATE SET name = excluded.name,
+                       team = excluded.team, duel = excluded.duel""",
+                (account_id, slot, name, json.dumps(payload["team"]), json.dumps(options) if options else None),
             )
     rows = conn.execute(
-        "SELECT slot, name, team FROM team_presets WHERE account_id = ? ORDER BY slot", (account_id,)
+        "SELECT slot, name, team, duel FROM team_presets WHERE account_id = ? ORDER BY slot", (account_id,)
     )
-    return {"teams": [{"slot": row["slot"], "name": row["name"], "team": json.loads(row["team"])} for row in rows]}
+    teams = []
+    for row in rows:
+        preset = {"slot": row["slot"], "name": row["name"], "team": json.loads(row["team"])}
+        if row["duel"]:
+            preset.update(json.loads(row["duel"]))
+        teams.append(preset)
+    return {"teams": teams}
 
 
 def _parse_code(raw: Any) -> str:
@@ -159,7 +192,7 @@ def _view(code: str, seat: int, room: dict, expiry: int) -> dict:
         if mode == "duel":
             public["ready"] = "items" in player
             if seat == index and "offers" in player:
-                draft = {"team": player["team"], "offers": player["offers"]}
+                draft = {"team": player.get("forms", player["team"]), "offers": player["offers"]}
         players.append(public)
     return {
         "code": code,
@@ -179,10 +212,11 @@ def _ready(conn: sqlite3.Connection, account_id: int, room: dict, seat: int, pay
     if room.get("mode") == "duel":
         if "team" in players[seat]:
             raise RoomError("already_ready")
-        team = payload.get("team")
-        _check_team(conn, account_id, team)
+        options = _check_team(conn, account_id, payload)
+        team = payload["team"]
+        players[seat].update(options)
         players[seat]["team"] = team
-        players[seat]["offers"] = duel_battle.roll_items(team)
+        players[seat]["offers"] = duel_battle.roll_items(team, options.get("forms"))
         return
     starter = payload.get("starter")
     if type(starter) is not int or starter not in duo_battle.STARTERS:
@@ -192,6 +226,27 @@ def _ready(conn: sqlite3.Connection, account_id: int, room: dict, seat: int, pay
     players[seat]["starter"] = starter
     if all(player and player["starter"] is not None for player in players):
         room["battle"] = duo_battle.new_battle([player["starter"] for player in players])
+
+
+def _native_roster(player: dict) -> list[dict]:
+    species_ids = player.get("forms", player["team"])
+    roster = []
+    for index, species in enumerate(species_ids):
+        options = player["offers"][index]
+        item = next(option for option in options if option["id"] == player["items"][index])
+        if "forms" not in player:
+            # A legacy draft can give a starter a descendant's stone or a held
+            # item with different effects. Convert only when the match starts.
+            if item["kind"] == "held":
+                key = LEGACY_HELD_ITEMS[item["id"]]
+                name, description = duel_battle._NATIVE_HELD[key]
+                item = dict(id=key, kind="held", name=name, description=description)
+            else:
+                species = int(item["sprite"].split("-", 1)[0])
+                item = dict(item, description=f"以{item['formName']}的形态出战")
+        moves = player["moves"][index] if "moves" in player else []
+        roster.append({"species": species, "item": item, "moves": moves})
+    return roster
 
 
 def _equip(room: dict, seat: int, items: Any) -> None:
@@ -208,14 +263,59 @@ def _equip(room: dict, seat: int, items: Any) -> None:
         if not isinstance(choice, str) or not any(item["id"] == choice for item in options):
             raise RoomError("invalid_items", 400)
     try:
-        duel_battle.validate_items(player["team"], items)
+        duel_battle.validate_items(player["team"], items, player.get("forms"))
     except ValueError as exc:
         raise RoomError("invalid_items", 400) from exc
     player["items"] = items
     if all(p and "items" in p for p in players):
-        room["battle"] = duel_battle.new_battle([p["team"] for p in players], [p["items"] for p in players])
+        if any("forms" in p for p in players):
+            room["battle"] = {
+                "phase": "battle",
+                "engine": "native",
+                "seed": secrets.token_hex(12),
+                "rosters": [_native_roster(p) for p in players],
+                "turn": 1,
+                "history": [],
+                "winner": None,
+            }
+        else:
+            room["battle"] = duel_battle.new_battle([p["team"] for p in players], [p["items"] for p in players])
         for p in players:
             del p["offers"]
+
+
+def _check_native_action(action: dict) -> None:
+    move = action.get("move")
+    index = action.get("index")
+    state = action.get("state")
+    if (
+        action.keys() != {"move", "index", "state"}
+        or type(index) is not int
+        or not isinstance(state, str)
+        or not re.fullmatch(r"[0-9a-fA-F]{1,32}", state)
+        or not (
+            (move == "fight" and 0 <= index <= 3)
+            or (move == "switch" and 1 <= index <= 5)
+            or (move == "auto" and index == 0)
+            or (move == "finish" and 0 <= index <= 2)
+        )
+    ):
+        raise ValueError("invalid_action")
+
+
+def _resolve_native(battle: dict, actions: list[dict]) -> None:
+    # Append in seat order so both clients replay the same input stream.
+    battle["history"].append(actions)
+    battle["turn"] += 1
+    host, guest = actions
+    finishing = host["move"] == "finish" or guest["move"] == "finish"
+    if host["state"] != guest["state"] or (finishing and host != guest):
+        battle.update(phase="draw", desync=True)
+    elif finishing:
+        if host["index"] == 2:
+            battle["phase"] = "draw"
+        else:
+            battle.update(phase="won", winner=host["index"])
 
 
 def _submit(room: dict, seat: int, payload: dict) -> None:
@@ -232,13 +332,20 @@ def _submit(room: dict, seat: int, payload: dict) -> None:
     if not isinstance(action, dict):
         raise RoomError("invalid_action", 400)
     rules = duel_battle if room.get("mode") == "duel" else duo_battle
+    native = battle.get("engine") == "native"
     try:
-        rules.validate_action(battle, seat, action)
+        if native:
+            _check_native_action(action)
+        else:
+            rules.validate_action(battle, seat, action)
     except ValueError as exc:
         raise RoomError("invalid_action", 400) from exc
     pending[seat] = action
     if pending[1 - seat] is not None:
-        rules.resolve(battle, pending)
+        if native:
+            _resolve_native(battle, pending)
+        else:
+            rules.resolve(battle, pending)
         room["pending"] = [None, None]
         room["round"] += 1
 

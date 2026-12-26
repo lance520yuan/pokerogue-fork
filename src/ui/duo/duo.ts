@@ -2,6 +2,7 @@ import { type DuoRequest, type DuoRoom, duoApi } from "#api/duo-api";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { UiMode } from "#enums/ui-mode";
+import { NativeDuel } from "./native-duel";
 import { DuoView } from "./view";
 import "./duo.css";
 
@@ -16,7 +17,7 @@ const errors: Record<string, string> = {
   already_ready: "搭档已经锁定",
   invalid_action: "当前指令不可用，请重新选择",
   invalid_starter: "请选择可用搭档",
-  invalid_team: "请选择 1 到 6 只不同的初始宝可梦",
+  invalid_team: "请检查出战形态和配招，每个初始搭档只能上场一次",
   invalid_items: "请为每只宝可梦选择一个道具，每队最多一个 Mega 和一个超极巨化",
   locked_starter: "有成员尚未解锁，请重新选队",
   not_drafting: "房间状态已改变，正在更新",
@@ -128,6 +129,11 @@ class DuoSession {
   }
 
   private update(next: DuoRoom | null, leaving: boolean): void {
+    if (next?.mode === "duel" && next.battle?.engine === "native") {
+      this.close();
+      new NativeDuel(next, next.battle).start();
+      return;
+    }
     const previous = this.room;
     this.view.notice(previous && !next && !leaving ? "对方已离开或房间已过期" : "");
     if (JSON.stringify(previous) === JSON.stringify(next)) {

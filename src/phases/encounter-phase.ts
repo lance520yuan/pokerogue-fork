@@ -370,6 +370,7 @@ export class EncounterPhase extends BattlePhase {
     ui.showText(i18next.t(`storyRoute:decisionPrompt.${route.key}`), {
       callback: () =>
         ui.setOverlayMode(UiMode.OPTION_SELECT, {
+          yOffset: 48,
           blockCancelButton: true,
           options: [
             { label: i18next.t(`storyRoute:decisionProtect.${route.key}`), handler: () => choose("protect") },

@@ -184,6 +184,7 @@ describe("game-mode", () => {
       game.onNextPrompt("EncounterPhase", UiMode.OPTION_SELECT, () => {
         const handler = game.scene.ui.getHandler() as OptionSelectUiHandler;
         expect(handler["options"]).toHaveLength(2);
+        expect(handler["config"]?.yOffset).toBe(48);
         choiceWasShown = true;
         handler.setCursor(cursor);
         handler.processInput(Button.ACTION);

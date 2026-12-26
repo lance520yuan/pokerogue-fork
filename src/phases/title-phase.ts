@@ -202,6 +202,7 @@ export class TitlePhase extends Phase {
 
   private showStoryRouteOptions(): void {
     const { ui } = globalScene;
+    ui.setMode(UiMode.MESSAGE);
     const options: OptionSelectItem[] = storyRoutes.map(route => ({
       label: `${i18next.t(`storyRoute:hero.${route.hero}`)} / ${speciesDataRegistry.getSpecies(route.boss).getName()}`,
       handler: () => {
@@ -225,6 +226,7 @@ export class TitlePhase extends Phase {
 
   private showStoryTutorialOptions(): void {
     const { ui } = globalScene;
+    ui.setMode(UiMode.MESSAGE);
     const finish = (enabled: boolean) => {
       this.storyTutorialEnabled = enabled;
       this.gameMode = GameModes.CLASSIC;

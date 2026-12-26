@@ -57,9 +57,14 @@ describe("game-mode", () => {
           const key = wave === 5 ? "mentor" : (`wave${wave}` as keyof typeof storyRouteEn);
           expect(trainer?.config.encounterMessages).toEqual([`storyRoute:${key}.${route.key}`]);
           expect(Object.keys(trainer?.config.partyMemberFuncs ?? {})).toHaveLength(4);
+          expect(trainer?.getPartyTemplate().size).toBe(wave <= 5 ? 1 : wave <= 8 ? 2 : wave <= 25 ? 3 : 4);
           expect(trainer?.config.speciesPools[0]).toEqual([...getStoryRouteTeam(route, wave)]);
-          expect(storyRouteEn[key][route.key]).toBeTruthy();
-          expect(storyRouteZh[key][route.key]).toBeTruthy();
+          for (const page of storyRouteEn[key][route.key].split("$")) {
+            expect(page.length).toBeLessThanOrEqual(68);
+          }
+          for (const page of storyRouteZh[key][route.key].split("$")) {
+            expect(page.length).toBeLessThanOrEqual(30);
+          }
         }
         expect(storyRouteEn.ending[route.key]).toBeTruthy();
         expect(storyRouteZh.ending[route.key]).toBeTruthy();

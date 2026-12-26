@@ -1,7 +1,7 @@
 import { Battle } from "#app/battle";
 import type { GameMode } from "#app/game-mode";
 import { getGameMode } from "#app/game-mode";
-import { storyRoutes } from "#data/story-routes";
+import { getStoryRouteTeam, storyRoutes } from "#data/story-routes";
 import { BattleType } from "#enums/battle-type";
 import { BiomeId } from "#enums/biome-id";
 import { GameModes } from "#enums/game-modes";
@@ -12,6 +12,8 @@ import { GameManager } from "#test/framework/game-manager";
 import * as Utils from "#utils/common";
 import Phaser from "phaser";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import storyRouteEn from "../../../src/story-route-en.json";
+import storyRouteZh from "../../../src/story-route-zh.json";
 
 describe("game-mode", () => {
   let phaserGame: Phaser.Game;
@@ -35,6 +37,33 @@ describe("game-mode", () => {
       expect(storyRoutes).toHaveLength(10);
       expect(new Set(storyRoutes.map(route => route.boss)).size).toBe(storyRoutes.length);
       expect(new Set(storyRoutes.map(route => route.mentor)).size).toBe(storyRoutes.length);
+    });
+
+    it("advances every companion's team and dialogue at the scripted waves in both languages", () => {
+      const waves = [5, 8, 25, 45, 55, 75, 95, 135, 145, 195];
+      for (const route of storyRoutes) {
+        classicGameMode.storyRouteKey = route.key;
+        game.scene.gameMode = classicGameMode;
+        expect(getStoryRouteTeam(route, 5)).toEqual(route.team);
+        expect(getStoryRouteTeam(route, 55)).toEqual(route.midTeam);
+        expect(getStoryRouteTeam(route, 135)).toEqual(route.finalTeam);
+        for (const wave of waves) {
+          game.scene.currentBattle = new Battle(classicGameMode, {
+            waveIndex: wave,
+            battleType: BattleType.WILD,
+            double: false,
+          });
+          const trainer = classicGameMode.getFixedBattle(wave)?.getTrainer();
+          const key = wave === 5 ? "mentor" : (`wave${wave}` as keyof typeof storyRouteEn);
+          expect(trainer?.config.encounterMessages).toEqual([`storyRoute:${key}.${route.key}`]);
+          expect(Object.keys(trainer?.config.partyMemberFuncs ?? {})).toHaveLength(4);
+          expect(trainer?.config.speciesPools[0]).toEqual([...getStoryRouteTeam(route, wave)]);
+          expect(storyRouteEn[key][route.key]).toBeTruthy();
+          expect(storyRouteZh[key][route.key]).toBeTruthy();
+        }
+        expect(storyRouteEn.ending[route.key]).toBeTruthy();
+        expect(storyRouteZh.ending[route.key]).toBeTruthy();
+      }
     });
 
     it("keeps a seeded story route stable and uses its boss on the final wave", () => {

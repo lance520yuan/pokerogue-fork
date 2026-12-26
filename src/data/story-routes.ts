@@ -8,7 +8,9 @@ export const storyRoutes = [
     key: "mirror",
     hero: "dawn",
     mentor: TrainerType.MISTY,
-    team: [SpeciesId.PIPLUP, SpeciesId.BUNEARY, SpeciesId.PACHIRISU, SpeciesId.MAMOSWINE],
+    team: [SpeciesId.PIPLUP, SpeciesId.BUNEARY, SpeciesId.PACHIRISU, SpeciesId.SWINUB],
+    midTeam: [SpeciesId.PIPLUP, SpeciesId.BUNEARY, SpeciesId.PACHIRISU, SpeciesId.PILOSWINE],
+    finalTeam: [SpeciesId.PIPLUP, SpeciesId.BUNEARY, SpeciesId.PACHIRISU, SpeciesId.MAMOSWINE],
     boss: SpeciesId.GIRATINA,
     bonus: "types",
   },
@@ -16,7 +18,9 @@ export const storyRoutes = [
     key: "portal",
     hero: "serena",
     mentor: TrainerType.KORRINA,
-    team: [SpeciesId.FENNEKIN, SpeciesId.PANCHAM, SpeciesId.EEVEE, SpeciesId.SYLVEON],
+    team: [SpeciesId.FENNEKIN, SpeciesId.PANCHAM, SpeciesId.EEVEE, SpeciesId.COTTONEE],
+    midTeam: [SpeciesId.BRAIXEN, SpeciesId.PANCHAM, SpeciesId.SYLVEON, SpeciesId.COTTONEE],
+    finalTeam: [SpeciesId.BRAIXEN, SpeciesId.PANCHAM, SpeciesId.SYLVEON, SpeciesId.WHIMSICOTT],
     boss: SpeciesId.HOOPA,
     bonus: "mega",
   },
@@ -24,7 +28,9 @@ export const storyRoutes = [
     key: "eclipse",
     hero: "lillie",
     mentor: TrainerType.ROXANNE,
-    team: [SpeciesId.ALOLA_VULPIX, SpeciesId.CLEFAIRY, SpeciesId.COMFEY, SpeciesId.TOGEDEMARU],
+    team: [SpeciesId.ALOLA_VULPIX, SpeciesId.CLEFFA, SpeciesId.CUTIEFLY, SpeciesId.COMFEY],
+    midTeam: [SpeciesId.ALOLA_VULPIX, SpeciesId.CLEFAIRY, SpeciesId.RIBOMBEE, SpeciesId.COMFEY],
+    finalTeam: [SpeciesId.ALOLA_VULPIX, SpeciesId.CLEFAIRY, SpeciesId.RIBOMBEE, SpeciesId.MAGEARNA],
     boss: SpeciesId.NECROZMA,
     bonus: "forms",
   },
@@ -33,6 +39,8 @@ export const storyRoutes = [
     hero: "iris",
     mentor: TrainerType.MAYLENE,
     team: [SpeciesId.AXEW, SpeciesId.DRILBUR, SpeciesId.EMOLGA, SpeciesId.DRAGONITE],
+    midTeam: [SpeciesId.FRAXURE, SpeciesId.EXCADRILL, SpeciesId.EMOLGA, SpeciesId.DRAGONITE],
+    finalTeam: [SpeciesId.HAXORUS, SpeciesId.EXCADRILL, SpeciesId.EMOLGA, SpeciesId.DRAGONITE],
     boss: SpeciesId.KYUREM,
     bonus: "fusion",
   },
@@ -40,7 +48,9 @@ export const storyRoutes = [
     key: "memory",
     hero: "chloe",
     mentor: TrainerType.WHITNEY,
-    team: [SpeciesId.EEVEE, SpeciesId.YAMPER, SpeciesId.GALAR_PONYTA, SpeciesId.LEAFEON],
+    team: [SpeciesId.EEVEE, SpeciesId.YAMPER, SpeciesId.GALAR_PONYTA, SpeciesId.SMEARGLE],
+    midTeam: [SpeciesId.EEVEE, SpeciesId.YAMPER, SpeciesId.GALAR_PONYTA, SpeciesId.SMEARGLE],
+    finalTeam: [SpeciesId.EEVEE, SpeciesId.YAMPER, SpeciesId.GALAR_PONYTA, SpeciesId.SMEARGLE],
     boss: SpeciesId.MEWTWO,
     bonus: "mega",
   },
@@ -48,7 +58,9 @@ export const storyRoutes = [
     key: "crystal",
     hero: "liko",
     mentor: TrainerType.IONO,
-    team: [SpeciesId.SPRIGATITO, SpeciesId.HATENNA, SpeciesId.PAWMI, SpeciesId.WATTREL],
+    team: [SpeciesId.SPRIGATITO, SpeciesId.HATENNA, SpeciesId.CHARCADET, SpeciesId.PAWMI],
+    midTeam: [SpeciesId.FLORAGATO, SpeciesId.HATTREM, SpeciesId.CHARCADET, SpeciesId.PAWMI],
+    finalTeam: [SpeciesId.MEOWSCARADA, SpeciesId.HATTERENE, SpeciesId.ARMAROUGE, SpeciesId.PAWMI],
     boss: SpeciesId.TERAPAGOS,
     bonus: "tera",
   },
@@ -57,6 +69,8 @@ export const storyRoutes = [
     hero: "may",
     mentor: TrainerType.NESSA,
     team: [SpeciesId.TORCHIC, SpeciesId.BEAUTIFLY, SpeciesId.SKITTY, SpeciesId.MUNCHLAX],
+    midTeam: [SpeciesId.COMBUSKEN, SpeciesId.BEAUTIFLY, SpeciesId.SKITTY, SpeciesId.MUNCHLAX],
+    finalTeam: [SpeciesId.BLAZIKEN, SpeciesId.BEAUTIFLY, SpeciesId.SKITTY, SpeciesId.MUNCHLAX],
     boss: SpeciesId.DARKRAI,
     bonus: "mega",
   },
@@ -64,7 +78,9 @@ export const storyRoutes = [
     key: "storm",
     hero: "rosa",
     mentor: TrainerType.ELESA,
-    team: [SpeciesId.SNIVY, SpeciesId.MINCCINO, SpeciesId.PIDOVE, SpeciesId.AUDINO],
+    team: [SpeciesId.SNIVY, SpeciesId.OSHAWOTT, SpeciesId.DEERLING, SpeciesId.DELIBIRD],
+    midTeam: [SpeciesId.SERVINE, SpeciesId.DEWOTT, SpeciesId.DEERLING, SpeciesId.DELIBIRD],
+    finalTeam: [SpeciesId.SERPERIOR, SpeciesId.DEWOTT, SpeciesId.DEERLING, SpeciesId.DELIBIRD],
     boss: SpeciesId.ZYGARDE,
     bonus: "weather",
   },
@@ -72,7 +88,9 @@ export const storyRoutes = [
     key: "blade",
     hero: "hilda",
     mentor: TrainerType.SABRINA,
-    team: [SpeciesId.TEPIG, SpeciesId.LILLIPUP, SpeciesId.BLITZLE, SpeciesId.TYNAMO],
+    team: [SpeciesId.TEPIG, SpeciesId.SANDILE, SpeciesId.BLITZLE, SpeciesId.VICTINI],
+    midTeam: [SpeciesId.PIGNITE, SpeciesId.KROKOROK, SpeciesId.ZEBSTRIKA, SpeciesId.VICTINI],
+    finalTeam: [SpeciesId.EMBOAR, SpeciesId.KROOKODILE, SpeciesId.ZEBSTRIKA, SpeciesId.VICTINI],
     boss: SpeciesId.YVELTAL,
     bonus: "types",
   },
@@ -80,13 +98,25 @@ export const storyRoutes = [
     key: "cycle",
     hero: "gloria",
     mentor: TrainerType.ERIKA,
-    team: [SpeciesId.SCORBUNNY, SpeciesId.WOOLOO, SpeciesId.ROOKIDEE, SpeciesId.TOXEL],
+    team: [SpeciesId.SCORBUNNY, SpeciesId.SOBBLE, SpeciesId.ROOKIDEE, SpeciesId.TOXEL],
+    midTeam: [SpeciesId.RABOOT, SpeciesId.DRIZZILE, SpeciesId.CORVISQUIRE, SpeciesId.TOXEL],
+    finalTeam: [SpeciesId.CINDERACE, SpeciesId.INTELEON, SpeciesId.CORVIKNIGHT, SpeciesId.TOXTRICITY],
     boss: SpeciesId.ETERNATUS,
     bonus: "dynamax",
   },
 ] as const;
 
 export type StoryRoute = (typeof storyRoutes)[number];
+
+export function getStoryRouteTeam(route: StoryRoute, waveIndex: number): readonly SpeciesId[] {
+  if (waveIndex >= 135) {
+    return route.finalTeam;
+  }
+  if (waveIndex >= 55) {
+    return route.midTeam;
+  }
+  return route.team;
+}
 
 export function isTwoStageStoryBoss(speciesId: SpeciesId): boolean {
   return storyRoutes.some(route => route.boss === speciesId);

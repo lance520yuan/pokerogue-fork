@@ -1,9 +1,10 @@
 import { FixedBattleConfig, getRandomTrainerFunc } from "#app/battle";
 import { globalScene } from "#app/global-scene";
-import type { StoryRoute } from "#data/story-routes";
+import { getStoryRouteTeam, type StoryRoute } from "#data/story-routes";
 import { BattleType } from "#enums/battle-type";
 import { ClassicFixedBossWaves } from "#enums/fixed-boss-waves";
 import { ModifierTier } from "#enums/modifier-tier";
+import { TrainerSlot } from "#enums/trainer-slot";
 import { TrainerType } from "#enums/trainer-type";
 import { TrainerVariant } from "#enums/trainer-variant";
 import { Trainer } from "#field/trainer";
@@ -34,11 +35,12 @@ export function getMentorTrainer(waveIndex: number, archivedRoute?: StoryRoute):
     config.title = i18next.t("storyRoute:companion");
     config.spriteKeyOverride = `story_${route.hero}`;
     config.partyMemberFuncs = {};
-    config.setSpeciesPools([...route.team]);
-    route.team.forEach((species, index) => {
-      config.setPartyMemberFunc(index, getRandomPartyMemberFunc([species]));
+    const team = getStoryRouteTeam(route, waveIndex);
+    config.setSpeciesPools([...team]);
+    team.forEach((species, index) => {
+      config.setPartyMemberFunc(index, getRandomPartyMemberFunc([species], TrainerSlot.TRAINER, true));
     });
-    const encounterPhase = waveIndex >= 135 ? "final" : waveIndex > 25 ? "return" : "mentor";
+    const encounterPhase = waveIndex === 5 ? "mentor" : `wave${waveIndex}`;
     config.encounterMessages = [`storyRoute:${encounterPhase}.${route.key}`];
   }
   return new Trainer(trainerType, TrainerVariant.DEFAULT, 0, undefined, undefined, config);

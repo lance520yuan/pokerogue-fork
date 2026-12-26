@@ -83,6 +83,15 @@ import i18next from "i18next";
 import Phaser from "phaser";
 import type { Writable } from "type-fest";
 
+/** Translate an effect's side for messages and the flyout without changing its battle target. */
+export function getArenaTagDisplaySide(side: ArenaTagSide): ArenaTagSide {
+  const duel = globalScene.currentBattle?.duel;
+  if (!duel || side === ArenaTagSide.BOTH) {
+    return side;
+  }
+  return duel.isLocalSide(side === ArenaTagSide.PLAYER) ? ArenaTagSide.PLAYER : ArenaTagSide.ENEMY;
+}
+
 /** Interface containing the serializable fields of ArenaTagData. */
 interface BaseArenaTag {
   /**
@@ -149,7 +158,11 @@ export abstract class ArenaTag implements BaseArenaTag {
    */
   // TODO: Make this an i18n context
   protected get i18nSideKey(): string {
-    return this.side === ArenaTagSide.PLAYER ? "Player" : this.side === ArenaTagSide.ENEMY ? "Enemy" : "";
+    const side = getArenaTagDisplaySide(this.side);
+    if (side === ArenaTagSide.BOTH) {
+      return "";
+    }
+    return side === ArenaTagSide.PLAYER ? "Player" : "Enemy";
   }
 
   constructor(turnCount: number, sourceMove?: MoveId, sourceId?: number, side: ArenaTagSide = ArenaTagSide.BOTH) {

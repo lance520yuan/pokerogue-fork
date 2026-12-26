@@ -183,6 +183,13 @@ export class UiInputs {
   }
 
   buttonMenu(): void {
+    const duel = globalScene.currentBattle?.duel;
+    if (duel) {
+      if (duel.toggleMenu()) {
+        globalScene.ui.playSelect();
+      }
+      return;
+    }
     if (globalScene.disableMenu) {
       return;
     }

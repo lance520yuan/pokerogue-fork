@@ -2166,11 +2166,13 @@ export class BattleScene extends SceneBase {
   }
 
   updateBiomeWaveText(): void {
-    const isBoss = !(this.currentBattle.waveIndex % 10);
-    const biomeString: string = getBiomeName(this.arena.biomeId);
+    const { duel, waveIndex } = this.currentBattle;
+    const isBoss = !duel && !(waveIndex % 10);
+    const name = duel?.opponent?.username ?? "对手";
+    const opponent = name.length > 14 ? `${name.slice(0, 13)}…` : name;
     this.fieldUI.moveAbove(this.biomeWaveText, this.luckText);
     this.biomeWaveText
-      .setText(biomeString + " - " + this.currentBattle.waveIndex.toString())
+      .setText(duel ? opponent : `${getBiomeName(this.arena.biomeId)} - ${waveIndex}`)
       .setColor(isBoss ? "#f89890" : "#ffffff")
       .setShadowColor(isBoss ? "#984038" : "#636363")
       .setVisible(true);
@@ -2180,8 +2182,10 @@ export class BattleScene extends SceneBase {
     if (this.money === undefined) {
       return;
     }
-    const formattedMoney = formatMoney(settings.display.moneyFormat, this.money);
-    this.moneyText.setText(i18next.t("battleScene:moneyOwned", { formattedMoney }));
+    const text =
+      this.currentBattle?.duel?.turnLabel
+      ?? i18next.t("battleScene:moneyOwned", { formattedMoney: formatMoney(settings.display.moneyFormat, this.money) });
+    this.moneyText.setText(text);
     this.fieldUI.moveAbove(this.moneyText, this.luckText);
     if (forceVisible) {
       this.moneyText.setVisible(true);

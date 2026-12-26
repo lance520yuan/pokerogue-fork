@@ -1,5 +1,5 @@
 import { globalScene } from "#app/global-scene";
-import type { ArenaTag } from "#data/arena-tag";
+import { type ArenaTag, getArenaTagDisplaySide } from "#data/arena-tag";
 import { type Terrain, TerrainType } from "#data/terrain";
 import { isWeatherSuppressed, type Weather } from "#data/weather";
 import { ArenaEventType } from "#enums/arena-event-type";
@@ -457,7 +457,7 @@ export class ArenaFlyout extends Phaser.GameObjects.Container {
    * @returns The {@linkcode Phaser.GameObjects.Text} to be updated.
    */
   private getArenaTagTargetObj(side: ArenaTagSide): Phaser.GameObjects.Text | BBCodeText {
-    switch (side) {
+    switch (getArenaTagDisplaySide(side)) {
       case ArenaTagSide.PLAYER:
         return this.flyoutTextPlayer;
       case ArenaTagSide.ENEMY:

@@ -20,7 +20,7 @@ import { isIgnorePP, isVirtual, MoveUseMode } from "#enums/move-use-mode";
 import { MysteryEncounterMode } from "#enums/mystery-encounter-mode";
 import { PokeballType } from "#enums/pokeball";
 import { UiMode } from "#enums/ui-mode";
-import type { PlayerPokemon } from "#field/pokemon";
+import type { PlayerPokemon, Pokemon } from "#field/pokemon";
 import { getMoveTargets } from "#moves/move-utils";
 import { FieldPhase } from "#phases/field-phase";
 import type { MoveTargetSet } from "#types/move-target-set";
@@ -226,7 +226,7 @@ export class CommandPhase extends FieldPhase {
    *
    * Does not check if the move is usable or not, that should be handled by the caller.
    */
-  private computeMoveId(playerPokemon: PlayerPokemon, cursor: number, move: TurnMove | undefined): MoveId {
+  private computeMoveId(playerPokemon: Pokemon, cursor: number, move: TurnMove | undefined): MoveId {
     return move?.move ?? (cursor > -1 ? playerPokemon.getMoveset()[cursor]?.moveId : MoveId.NONE);
   }
 
@@ -248,7 +248,8 @@ export class CommandPhase extends FieldPhase {
     useMode: MoveUseMode = MoveUseMode.NORMAL,
     move?: TurnMove,
   ): boolean {
-    const playerPokemon = this.getPokemon();
+    const duel = globalScene.currentBattle.duel;
+    const playerPokemon = duel?.pokemon ?? this.getPokemon();
     const ignorePP = isIgnorePP(useMode);
     const [canUse, reason] = cursor === -1 ? [true, ""] : playerPokemon.trySelectMove(cursor, ignorePP);
 
@@ -258,8 +259,15 @@ export class CommandPhase extends FieldPhase {
       : cursor > -1 && !playerPokemon.getMoveset().some(m => m.isUsable(playerPokemon, ignorePP, true)[0]);
 
     if (!canUse && !useStruggle) {
-      this.queueFightErrorMessage(reason);
+      if (reason || !duel) {
+        this.queueFightErrorMessage(reason);
+      }
       return false;
+    }
+
+    // Both clients resolve targets in the same order once the move slots are locked in.
+    if (duel) {
+      return duel.submitFight(cursor);
     }
 
     const moveId = useStruggle ? MoveId.STRUGGLE : this.computeMoveId(playerPokemon, cursor, move);
@@ -633,9 +641,6 @@ export class CommandPhase extends FieldPhase {
     useMode: boolean | MoveUseMode = false,
     move?: TurnMove,
   ): boolean {
-    if (globalScene.currentBattle.duel && command !== Command.POKEMON) {
-      return globalScene.currentBattle.duel.handleCommand(command, cursor);
-    }
     let success = false;
 
     switch (command) {

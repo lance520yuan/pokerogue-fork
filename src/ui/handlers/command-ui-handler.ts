@@ -33,6 +33,16 @@ export class CommandUiHandler extends UiHandler {
       i18next.t("commandUiHandler:run"),
     ];
 
+    // Reuse the four original command cells as touch targets in a duel.
+    ui.getMessageHandler()
+      .commandWindow.setInteractive()
+      .on("pointerdown", (_pointer: Phaser.Input.Pointer, x: number, y: number) => {
+        if (ui.mode === UiMode.COMMAND && globalScene.currentBattle?.duel) {
+          this.setCursor((x >= 59 ? 1 : 0) + (y >= 24 ? 2 : 0));
+          ui.processInput(Button.ACTION);
+        }
+      });
+
     this.commandsContainer = globalScene.add.container(217, -38.7);
     this.commandsContainer.setName("commands");
     this.commandsContainer.setVisible(false);
@@ -123,9 +133,6 @@ export class CommandUiHandler extends UiHandler {
 
     if (button === Button.CANCEL || button === Button.ACTION) {
       if (button === Button.ACTION) {
-        if (globalScene.currentBattle.duel && cursor !== Command.FIGHT) {
-          return globalScene.currentBattle.duel.handleCommand(cursor, 0);
-        }
         switch (cursor) {
           // Fight
           case Command.FIGHT:
@@ -134,6 +141,10 @@ export class CommandUiHandler extends UiHandler {
             break;
           // Ball
           case Command.BALL:
+            if (globalScene.currentBattle.duel) {
+              success = globalScene.currentBattle.duel.toggleMenu();
+              break;
+            }
             ui.setModeWithoutClear(UiMode.BALL);
             success = true;
             break;
@@ -150,6 +161,10 @@ export class CommandUiHandler extends UiHandler {
             break;
           // Run
           case Command.RUN:
+            if (globalScene.currentBattle.duel) {
+              success = globalScene.currentBattle.duel.confirmForfeit();
+              break;
+            }
             (globalScene.phaseManager.getCurrentPhase() as CommandPhase).handleCommand(Command.RUN, 0);
             success = true;
             break;

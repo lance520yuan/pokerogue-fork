@@ -1,5 +1,6 @@
 import { type DuelRoom, type DuoPlayer, duoApi, type NativeAction, type NativeBattle } from "#api/duo-api";
 import type { TurnCommand } from "#app/battle";
+import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { BattlerIndex } from "#enums/battler-index";
 import { Command } from "#enums/command";
@@ -10,10 +11,9 @@ import { UiMode } from "#enums/ui-mode";
 import type { Pokemon } from "#field/pokemon";
 import { getMoveTargets } from "#moves/move-utils";
 import { GameData } from "#system/game-data";
+import type { OptionSelectModeConfig } from "#types/ui-types";
 import { PartyUiHandler } from "#ui/party-ui-handler";
-import { button, el } from "./elements";
 import { setupNativeBattle } from "./native-setup";
-import "./native-duel.css";
 
 type Input = Omit<NativeAction, "state">;
 type Pair = [NativeAction, NativeAction];
@@ -110,25 +110,17 @@ export class NativeDuel {
   private readonly seat: Side;
   public readonly opponent: DuoPlayer | null;
   private readonly code: string;
-  private readonly hud = el("section", "native-duel");
-  private readonly status = el("span", "duel-status");
-  private readonly swap = button(
-    "duel-swap",
-    () => {
-      this.handleCommand(Command.POKEMON, 0);
-    },
-    "换精灵",
-  );
-  private readonly panel = el("dialog", "native-panel");
-  private readonly tools = button("duel-tools", () => this.menu(), "对战菜单");
   private readonly battle: NativeBattle;
   private sequence = 0;
   private committed: boolean;
   private stopped = false;
   private input: Input | undefined;
   private selecting = false;
-  private notice = "";
+  private waiting = false;
   private leaving = false;
+  private syncMessage = "";
+  private transition: Promise<void> | undefined;
+  private returnMode = UiMode.COMMAND;
 
   constructor(room: DuelRoom, battle: NativeBattle) {
     this.battle = battle;
@@ -136,27 +128,16 @@ export class NativeDuel {
     this.opponent = room.players[this.seat === 0 ? 1 : 0];
     this.code = room.code;
     this.committed = !!room.players[room.seat]?.submitted;
-    this.hud.id = "native-duel";
-    this.hud.dataset.seat = String(this.seat);
-    this.hud.append(
-      el("strong", "duel-opponent", `对手 · ${this.opponent?.username ?? "训练师"}`),
-      this.status,
-      this.swap,
-      this.tools,
-    );
-    this.swap.disabled = true;
-    this.panel.onkeydown = e => {
-      e.stopPropagation();
-      const options = Array.from(this.panel.querySelectorAll<HTMLButtonElement>("button:enabled"));
-      const cursor = e.target instanceof HTMLButtonElement ? options.indexOf(e.target) : -1;
-      if (e.key.startsWith("Arrow")) {
-        e.preventDefault();
-        const step = ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 1;
-        options.at((cursor + step) % options.length)?.focus();
-      } else if (e.key === "z" && !e.repeat && e.target instanceof HTMLButtonElement) {
-        e.target.click();
-      }
-    };
+  }
+
+  /** Use the engine turn count. A mid-turn replacement also consumes a network step. */
+  public get turnLabel(): string {
+    return this.syncMessage || `第 ${globalScene.currentBattle.turn} 回合`;
+  }
+
+  private syncStatus(text = ""): void {
+    this.syncMessage = text;
+    globalScene.updateMoneyText();
   }
 
   /** Map engine ownership to this viewer's side without changing either party's simulation index. */
@@ -173,57 +154,100 @@ export class NativeDuel {
   }
 
   public async start(): Promise<void> {
-    document.body.append(this.hud, this.panel);
-    if (this.battle.phase !== "battle") {
-      this.result(this.battle);
-      return;
-    }
     try {
-      this.status.textContent = "准备对战…";
       const scene = globalScene;
+      scene.disableMenu = true;
       scene.phaseManager.clearAllPhases();
       await scene.ui.setMode(UiMode.MESSAGE);
       scene.ui.clearText();
+      if (this.battle.phase !== "battle") {
+        this.result(this.battle);
+        return;
+      }
+      scene.ui.showText("准备对战…", { delay: 0 });
       scene.gameData = new ExhibitionData(true);
       await setupNativeBattle(this.battle, this);
-      this.status.textContent = "Lv.50";
+      scene.ui.clearText();
       scene.phaseManager.shiftPhase();
     } catch (error) {
       this.failed(error);
     }
   }
 
-  private show(title: string, content: HTMLElement[], closable: boolean): void {
-    this.panel.oncancel = event => {
-      if (!closable) {
-        event.preventDefault();
-      }
+  /** Use the normal battle message box and option window, including the player's theme and bindings. */
+  private async options(message: string, choices: [string, () => void][], cursor = 0): Promise<void> {
+    const { ui } = globalScene;
+    await ui.setMode(UiMode.MESSAGE);
+    ui.showText(message, { delay: 0 });
+    const config: OptionSelectModeConfig = {
+      yOffset: 48,
+      inputDelay: this.stopped ? 300 : 0,
+      blockCancelButton: this.stopped,
+      options: choices.map(([label, action]) => ({
+        label,
+        keepOpen: true,
+        handler: () => {
+          action();
+          return true;
+        },
+      })),
     };
-    this.panel.replaceChildren(el("h2", "", title), ...content);
-    if (!this.panel.open) {
-      this.panel.showModal();
+    await ui.setMode(UiMode.MENU_OPTION_SELECT, config);
+    ui.getHandler().setCursor(cursor);
+  }
+
+  private resume(): void {
+    const { ui } = globalScene;
+    ui.getMessageHandler().clearText();
+    ui.setMode(this.returnMode, 0);
+    if (this.returnMode === UiMode.MESSAGE) {
+      this.waitMessage();
     }
-    this.panel.querySelector<HTMLButtonElement>("button:enabled")?.focus();
   }
 
-  private menu(): void {
-    this.show(
-      "双人对战",
+  public toggleMenu(): boolean {
+    const { mode } = globalScene.ui;
+    if (this.stopped || this.leaving) {
+      return false;
+    }
+    if (mode === UiMode.MENU_OPTION_SELECT) {
+      this.resume();
+      return true;
+    }
+    const choosing = this.selecting && (mode === UiMode.COMMAND || mode === UiMode.FIGHT);
+    if (!choosing && !(mode === UiMode.MESSAGE && this.waiting)) {
+      return false;
+    }
+    this.returnMode = mode;
+    this.options(
+      `对手　${this.opponent?.username ?? "训练师"}`,
       [
-        button("continue", () => this.panel.close(), "继续对战"),
-        button("pause", () => location.reload(), "暂离 · 保留进度"),
-        button("forfeit", () => this.confirmForfeit(), "认输"),
+        ["暂离并保留进度", () => location.reload()],
+        ["认输", () => this.confirmForfeit()],
+        ["继续对战", () => this.resume()],
       ],
-      true,
+      2,
     );
+    return true;
   }
 
-  private confirmForfeit(): void {
-    this.show(
-      "确定认输？",
-      [button("continue", () => this.panel.close(), "取消"), button("forfeit", () => this.leave(), "确认认输")],
-      true,
+  public confirmForfeit(): boolean {
+    if (this.leaving) {
+      return false;
+    }
+    if (globalScene.ui.mode === UiMode.COMMAND) {
+      this.returnMode = UiMode.COMMAND;
+    }
+    // Cancel input always maps to the last option. Start there to avoid accidental concessions.
+    this.options(
+      "确定要认输吗？",
+      [
+        ["确认认输", () => this.leave()],
+        ["取消", () => (this.stopped ? this.interruptedMenu() : this.resume())],
+      ],
+      1,
     );
+    return true;
   }
 
   private async leave(): Promise<void> {
@@ -231,17 +255,18 @@ export class NativeDuel {
       return;
     }
     this.leaving = true;
+    this.stopped = true;
+    await globalScene.ui.setMode(UiMode.MESSAGE);
+    globalScene.ui.showText("正在返回主菜单…", { delay: 0 });
     try {
       await duoApi.send({ type: "leave", code: this.code }, AbortSignal.timeout(10000));
-      this.stopped = true;
       location.reload();
     } catch {
       this.leaving = false;
-      this.show(
-        "网络中断",
-        [button("retry", () => this.leave(), "重新退出"), button("pause", () => location.reload(), "返回主菜单")],
-        false,
-      );
+      this.options("连接中断，未能退出房间。", [
+        ["重新退出", () => this.leave()],
+        ["返回主菜单", () => location.reload()],
+      ]);
     }
   }
 
@@ -251,15 +276,14 @@ export class NativeDuel {
     }
     console.error("Duel interrupted", error);
     this.stopped = true;
-    this.show(
-      "对战中断",
-      [
-        el("p", "", "请重新进入双人联机恢复本局。"),
-        button("retry", () => location.reload(), "返回主菜单"),
-        button("forfeit", () => this.confirmForfeit(), "认输"),
-      ],
-      false,
-    );
+    this.interruptedMenu();
+  }
+
+  private interruptedMenu(): void {
+    this.options("对战中断。请重新进入双人联机恢复本局。", [
+      ["返回主菜单", () => location.reload()],
+      ["认输", () => this.confirmForfeit()],
+    ]);
   }
 
   private result(battle: NativeBattle): void {
@@ -267,11 +291,23 @@ export class NativeDuel {
       return;
     }
     this.stopped = true;
-    this.hud.remove();
-    const verdict = battle.winner === this.seat ? "对战胜利！" : "对战落败";
-    const title = battle.winner == null ? "双方平局" : verdict;
-    const text = battle.desync ? "双方战斗状态不一致，本局按平局结束。" : "本局已结束，单人进度不受影响。";
-    this.show(title, [el("p", "", text), button("finish", () => this.leave(), "返回主菜单")], false);
+    const won = battle.winner === this.seat;
+    const verdict = won ? "对战胜利！" : "对战落败。";
+    const text = battle.winner == null ? "双方平局。" : verdict;
+    if (won && globalScene.currentBattle?.trainer) {
+      audioManager.playBgm(globalScene.currentBattle.trainer.config.victoryBgm);
+    } else {
+      audioManager.fadeOutBgm(750);
+    }
+    this.options(battle.desync ? "双方战斗状态不一致，本局按平局结束。" : text, [["返回主菜单", () => this.leave()]]);
+  }
+
+  private waitMessage(): void {
+    if (globalScene.ui.mode === UiMode.MESSAGE && !this.stopped) {
+      this.waiting = true;
+      const waiting = this.input?.move === "finish" ? "正在确认结果…" : "正在等待对手…";
+      globalScene.ui.showText(waiting, { delay: 0 });
+    }
   }
 
   private submit(move: Input["move"], index = 0): void {
@@ -279,35 +315,16 @@ export class NativeDuel {
       return;
     }
     this.selecting = false;
-    this.swap.disabled = true;
     this.input = { move, index };
-    this.panel.close();
-    globalScene.ui.setMode(UiMode.MESSAGE);
-    this.status.textContent = "已提交 · 等待对手";
+    this.transition = globalScene.ui.setMode(UiMode.MESSAGE).then(() => this.waitMessage());
   }
 
-  public handleCommand(command: Command, cursor: number): boolean {
-    if (!this.selecting || this.panel.open) {
+  /** CommandPhase validates move usability and Struggle before either client submits. */
+  public submitFight(index: number): boolean {
+    if (!this.selecting || index < 0 || index > 3) {
       return false;
     }
-    if (command === Command.RUN) {
-      this.confirmForfeit();
-      return true;
-    }
-    if (command === Command.POKEMON) {
-      this.showParty(false);
-      return true;
-    }
-    if (command !== Command.FIGHT) {
-      this.menu();
-      return true;
-    }
-    const [usable, reason] = this.pokemon.trySelectMove(cursor);
-    if (!usable && this.pokemon.getMoveset().some(m => m.isUsable(this.pokemon, false, true)[0])) {
-      this.status.textContent = reason || "此招式不可用";
-      return false;
-    }
-    this.submit("fight", cursor);
+    this.submit("fight", index);
     return true;
   }
 
@@ -320,16 +337,6 @@ export class NativeDuel {
     return true;
   }
 
-  private showParty(required: boolean): void {
-    globalScene.ui.setMode(
-      UiMode.PARTY,
-      required ? PartyUiMode.FAINT_SWITCH : PartyUiMode.SWITCH,
-      0,
-      required ? (slot: number) => this.submit("switch", slot) : null,
-      PartyUiHandler.FilterNonFainted,
-    );
-  }
-
   public checkWinner(): boolean {
     const alive = [0, 1].map(seat => party(seat).some(p => p.hp > 0));
     if (alive[0] && alive[1]) {
@@ -337,7 +344,6 @@ export class NativeDuel {
     }
     const winner = alive.includes(true) ? alive.indexOf(true) : 2;
     this.submit("finish", winner);
-    this.status.textContent = "正在确认结果…";
     this.exchange("finish").catch(error => this.failed(error));
     return true;
   }
@@ -350,7 +356,13 @@ export class NativeDuel {
     }
     if (!this.replaying()) {
       if (this.seat === side) {
-        this.showParty(true);
+        globalScene.ui.setMode(
+          UiMode.PARTY,
+          PartyUiMode.FAINT_SWITCH,
+          0,
+          (slot: number) => this.submit("switch", slot),
+          PartyUiHandler.FilterNonFainted,
+        );
       } else {
         this.submit("auto");
       }
@@ -376,15 +388,13 @@ export class NativeDuel {
 
   private async nextTurn(done: () => void): Promise<void> {
     const battle = globalScene.currentBattle;
-    this.notice = `第 ${battle.turn} 回合`;
-    this.status.textContent = this.notice;
+    this.syncStatus();
     const forced = [queued(party(0)[0]), queued(party(1)[0])];
     if (!this.replaying()) {
       if (forced[this.seat]) {
         this.submit("auto");
       } else {
         this.selecting = true;
-        this.swap.disabled = false;
         globalScene.ui.clearText();
         await globalScene.ui.setMode(UiMode.COMMAND, 0);
       }
@@ -409,11 +419,11 @@ export class NativeDuel {
       }
       this.input = undefined;
       this.sequence++;
-      this.status.textContent = `恢复进度 ${this.sequence}/${this.battle.history.length}`;
+      this.syncStatus(`恢复进度 ${this.sequence}/${this.battle.history.length}`);
       return recorded;
     }
     if (this.committed) {
-      this.status.textContent = "已提交 · 等待对手";
+      this.waitMessage();
     }
     let inspect = false;
     while (!this.stopped) {
@@ -424,15 +434,18 @@ export class NativeDuel {
           : { type: "state" as const };
         const next = await duoApi.send(request, AbortSignal.timeout(9000));
         if (inspect) {
-          this.status.textContent = this.input || this.committed ? "已提交 · 等待对手" : this.notice;
+          this.syncStatus();
         }
         inspect = false;
-        if (this.leaving) {
+        if (this.stopped) {
           return null;
         }
         if (next?.mode !== "duel" || next.battle?.engine !== "native" || next.code !== this.code) {
           throw new Error("room_closed");
         }
+        // A response can arrive while the party screen is fading out.
+        await this.transition;
+        this.transition = undefined;
         if (next.battle.phase !== "battle") {
           this.result(next.battle);
           return null;
@@ -446,7 +459,10 @@ export class NativeDuel {
           this.committed = false;
           this.input = undefined;
           this.selecting = false;
-          this.status.textContent = this.notice;
+          this.waiting = false;
+          await globalScene.ui.setMode(UiMode.MESSAGE);
+          globalScene.ui.clearText();
+          this.syncStatus();
           return pair;
         }
         this.committed = !!next.players[this.seat]?.submitted;
@@ -458,7 +474,7 @@ export class NativeDuel {
           throw error;
         }
         inspect = true;
-        this.status.textContent = "正在重连…";
+        this.syncStatus("正在重连…");
       }
       await new Promise(resolve => window.setTimeout(resolve, inspect ? 2000 : 850));
     }

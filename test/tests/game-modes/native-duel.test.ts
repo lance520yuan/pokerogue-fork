@@ -1,6 +1,9 @@
 import type { DuelRoom, NativeAction, NativeBattle } from "#api/duo-api";
+import { getArenaTagDisplaySide } from "#data/arena-tag";
 import { Gender } from "#data/gender";
 import { AbilityId } from "#enums/ability-id";
+import { ArenaTagSide } from "#enums/arena-tag-side";
+import { ArenaTagType } from "#enums/arena-tag-type";
 import { BattleType } from "#enums/battle-type";
 import { BattlerIndex } from "#enums/battler-index";
 import { MoveId } from "#enums/move-id";
@@ -15,7 +18,7 @@ import { setupNativeBattle } from "#ui/duo/native-setup";
 import { EnemyBattleInfo } from "#ui/enemy-battle-info";
 import { PlayerBattleInfo } from "#ui/player-battle-info";
 import Phaser from "phaser";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Rosters = NativeBattle["rosters"];
 type Pair = NativeBattle["history"][number];
@@ -47,10 +50,6 @@ describe("Native trainer duels", () => {
     game = new GameManager(phaserGame);
     await game.runToTitle();
     vi.spyOn(game.scene.ui, "shouldSkipDialogue").mockReturnValue(true);
-  });
-
-  afterEach(() => {
-    document.querySelectorAll("#native-duel, .native-panel").forEach(node => node.remove());
   });
 
   /** Supply agreed commands in replay mode. Keep the actual phase queue, turn ordering and damage calculation. */
@@ -126,6 +125,20 @@ describe("Native trainer duels", () => {
     expect(game.scene.getPlayerField()[0].species.speciesId).toBe(SpeciesId.BULBASAUR);
     expect(game.scene.getEnemyField()[0].species.speciesId).toBe(SpeciesId.RALTS);
     expectPerspective(seat);
+  });
+
+  it.each([0, 1] as const)("describes the guest's Tailwind from seat %i without changing its target", async seat => {
+    const rosters = [
+      [member(SpeciesId.MAGIKARP, "leftovers", [MoveId.SPLASH])],
+      [member(SpeciesId.PIDGEOT, "leftovers", [MoveId.TAILWIND])],
+    ];
+    await start(seat, rosters, [[action("fight"), action("fight")]]);
+    await playTurn();
+    expect(game).toHaveArenaTag(ArenaTagType.TAILWIND, ArenaTagSide.ENEMY);
+    expect(game).not.toHaveArenaTag(ArenaTagType.TAILWIND, ArenaTagSide.PLAYER);
+    expect(getArenaTagDisplaySide(ArenaTagSide.ENEMY)).toBe(seat ? ArenaTagSide.PLAYER : ArenaTagSide.ENEMY);
+    expect(getArenaTagDisplaySide(ArenaTagSide.PLAYER)).toBe(seat ? ArenaTagSide.ENEMY : ArenaTagSide.PLAYER);
+    expect(getArenaTagDisplaySide(ArenaTagSide.BOTH)).toBe(ArenaTagSide.BOTH);
   });
 
   it("offers the original species, intermediate stages and valid branches without crossing regional lines", () => {

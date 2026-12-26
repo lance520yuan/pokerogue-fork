@@ -62,6 +62,14 @@ export abstract class BaseOptionSelectUiHandler<T extends OptionSelectItem> exte
     return (this.maxOptions + 1) * 96 * this.scale - 2;
   }
 
+  private get firstOptionY(): number {
+    return 102 * this.scale - 2;
+  }
+
+  private get optionHeight(): number {
+    return 114 * this.scale - 3;
+  }
+
   protected get currentOption(): (UIOptionSelectItem & T) | undefined {
     return this.options.at(this.cursor + this.scrollCursor);
   }
@@ -92,6 +100,23 @@ export abstract class BaseOptionSelectUiHandler<T extends OptionSelectItem> exte
       .setOrigin(0)
       .setName("text-option-select");
     this.optionSelectContainer.add(this.optionSelectText);
+
+    if (this.mode === UiMode.MENU_OPTION_SELECT) {
+      // NineSlice keeps its hit area in sync as each popup is resized.
+      this.optionSelectBg
+        .setInteractive()
+        .on("pointerdown", (_pointer: Phaser.Input.Pointer, _x: number, y: number) => {
+          if (ui.mode !== this.mode || !globalScene.currentBattle?.duel || this.blockInput || this.tutorialActive) {
+            return;
+          }
+          const index = Math.round((y - this.firstOptionY) / this.optionHeight);
+          if (!this.options[index + this.scrollCursor]?.selectable || index < 0 || index >= this.maxOptions) {
+            return;
+          }
+          this.setCursor(index);
+          ui.processInput(Button.ACTION);
+        });
+    }
 
     this.setCursor(0);
   }
@@ -223,11 +248,7 @@ export abstract class BaseOptionSelectUiHandler<T extends OptionSelectItem> exte
       this.optionSelectContainer.add(this.cursorObj);
     }
 
-    this.cursorObj.setPositionRelative(
-      this.optionSelectBg,
-      10,
-      102 * this.scale + this.cursor * (114 * this.scale - 3) - 2,
-    );
+    this.cursorObj.setPositionRelative(this.optionSelectBg, 10, this.firstOptionY + this.cursor * this.optionHeight);
   }
 
   /**
@@ -347,7 +368,7 @@ export abstract class BaseOptionSelectUiHandler<T extends OptionSelectItem> exte
     let currentIconIndex = 0;
     currentOptions.forEach((option: UIOptionSelectItem, index: number) => {
       if (option.iconsConfig) {
-        const iconY = 7 + index * (114 * this.scale - 3);
+        const iconY = 7 + index * this.optionHeight;
         const iconX = Math.floor((option.iconsWidth ?? 0) / 2);
 
         for (const config of option.iconsConfig) {

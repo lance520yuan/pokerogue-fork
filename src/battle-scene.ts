@@ -3331,8 +3331,6 @@ export class BattleScene extends SceneBase {
         pokemon.species.speciesId === SpeciesId.ZYGARDE && pokemon.species.forms[pokemon.formIndex].formKey === "10"
           ? "10-complete"
           : getStoryBossFormKey(pokemon.species.speciesId, pokemon.storyBossPhase);
-      const formIndex = pokemon.species.forms.findIndex(form => form.formKey === formKey);
-      pokemon.generateAndPopulateMoveset(false, formIndex >= 0 ? formIndex : pokemon.formIndex);
       this.setFieldScale(0.75);
       if (!formKey || !this.triggerPokemonFormChange(pokemon, SpeciesFormChangeManualTrigger, false)) {
         this.restoreStoryBossPhase(pokemon);
@@ -3352,6 +3350,7 @@ export class BattleScene extends SceneBase {
   }
 
   restoreStoryBossPhase(pokemon: EnemyPokemon): void {
+    pokemon.generateAndPopulateMoveset(false);
     audioManager.playBgm();
     this.phaseManager.unshiftNew("PokemonHealPhase", pokemon.getBattlerIndex(), pokemon.getMaxHp(), {
       showFullHpMessage: false,

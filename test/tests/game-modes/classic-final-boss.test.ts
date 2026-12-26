@@ -54,9 +54,16 @@ describe("Final Boss", () => {
     const hoopa = game.field.getEnemyPokemon();
     expect(hoopa.species.speciesId).toBe(SpeciesId.HOOPA);
     expect(hoopa.formIndex).toBe(0);
+    let movesetForm = -1;
+    const originalGenerate = hoopa.generateAndPopulateMoveset.bind(hoopa);
+    vi.spyOn(hoopa, "generateAndPopulateMoveset").mockImplementation((...args) => {
+      movesetForm = hoopa.formIndex;
+      originalGenerate(...args);
+    });
     game.move.use(MoveId.DRAGON_PULSE);
     await game.toNextTurn();
     expect(hoopa.formIndex).toBe(1);
+    expect(movesetForm).toBe(1);
     expect(hoopa.bossSegments).toBe(5);
   });
 

@@ -6,12 +6,14 @@ import { FRIENDSHIP_LOSS_FROM_FAINT } from "#balance/starters";
 import { allMoves } from "#data/data-lists";
 import { classicFinalBossDialogue } from "#data/dialogue";
 import { SpeciesFormChangeActiveTrigger } from "#data/form-change-triggers";
+import { getStoryBossPhaseCount, isTwoStageStoryBoss } from "#data/story-routes";
 import { ArenaTagSide } from "#enums/arena-tag-side";
 import { BattleType } from "#enums/battle-type";
 import type { BattlerIndex } from "#enums/battler-index";
 import { BattlerTagLapseType } from "#enums/battler-tag-lapse-type";
 import { BattlerTagType } from "#enums/battler-tag-type";
 import { HitResult } from "#enums/hit-result";
+import { SpeciesId } from "#enums/species-id";
 import { StatusEffect } from "#enums/status-effect";
 import { SwitchType } from "#enums/switch-type";
 import type { EnemyPokemon, PlayerPokemon, Pokemon } from "#field/pokemon";
@@ -84,7 +86,11 @@ export class FaintPhase extends PokemonPhase {
       }
     }
 
-    if (globalScene.currentBattle.isClassicFinalBoss && !this.player) {
+    if (
+      globalScene.currentBattle.isClassicFinalBoss
+      && !this.player
+      && isTwoStageStoryBoss(faintPokemon.species.speciesId)
+    ) {
       this.handleFinalBossFaint();
     } else {
       this.doFaint();
@@ -232,10 +238,18 @@ export class FaintPhase extends PokemonPhase {
   private handleFinalBossFaint(): void {
     const { phaseManager, ui } = globalScene;
 
-    const enemy = this.getPokemon();
+    const enemy = this.getPokemon() as EnemyPokemon;
 
-    if (enemy.formIndex > 0) {
-      ui.showDialogue(classicFinalBossDialogue.secondStageWin, enemy.species.name, () => this.doFaint());
+    if (enemy.storyBossPhase >= getStoryBossPhaseCount(enemy.species.speciesId) - 1) {
+      const dialogue =
+        enemy.species.speciesId === SpeciesId.HOOPA
+          ? "storyRoute:hoopaVictory"
+          : classicFinalBossDialogue.secondStageWin;
+      ui.showDialogue(
+        enemy.species.speciesId === SpeciesId.HOOPA ? i18next.t(dialogue) : dialogue,
+        enemy.species.name,
+        () => this.doFaint(),
+      );
       return;
     }
 

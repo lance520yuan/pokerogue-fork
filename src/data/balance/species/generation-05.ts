@@ -6,6 +6,7 @@ import {
   MeloettaFormChangePostMoveTrigger,
   SpeciesFormChangeAbilityTrigger,
   SpeciesFormChangeItemTrigger,
+  SpeciesFormChangeManualTrigger,
   SpeciesFormChangeMoveLearnedTrigger,
 } from "#data/form-change-triggers";
 import {
@@ -14586,6 +14587,12 @@ export function initGenerationFive(): SpeciesDataMapConfig {
     starterCost: 8,
     evolutions: [],
     formChanges: [
+      new SpeciesFormChange({
+        speciesId: SpeciesId.KYUREM,
+        preFormKey: "",
+        evoFormKey: "black",
+        trigger: new SpeciesFormChangeManualTrigger(),
+      }),
       new SpeciesFormChange({
         speciesId: SpeciesId.KYUREM,
         preFormKey: "",

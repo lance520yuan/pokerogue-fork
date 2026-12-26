@@ -134,6 +134,7 @@ export class TrainerConfig {
   public name: string;
   public nameFemale: string;
   public nameDouble: string;
+  public spriteKeyOverride: string | undefined;
   public title: string;
   public titleFemale?: string | undefined;
   public titleDouble: string;
@@ -213,6 +214,9 @@ export class TrainerConfig {
   }
 
   getSpriteKey(female?: boolean, isDouble = false): string {
+    if (this.spriteKeyOverride) {
+      return this.spriteKeyOverride;
+    }
     let ret = this.getKey();
     if (this.hasGenders) {
       ret += `_${female ? "f" : "m"}`;
@@ -882,6 +886,7 @@ export class TrainerConfig {
     let clone = new TrainerConfig(this.trainerType);
     clone = this.trainerTypeDouble ? clone.setDoubleTrainerType(this.trainerTypeDouble) : clone;
     clone = this.name ? clone.setName(this.name) : clone;
+    clone.spriteKeyOverride = this.spriteKeyOverride;
     clone = this.hasGenders ? clone.setHasGenders(this.nameFemale, this.femaleEncounterBgm) : clone;
     clone = this.hasDouble ? clone.setHasDouble(this.nameDouble, this.doubleEncounterBgm) : clone;
     clone = this.title ? clone.setTitle(this.title) : clone;

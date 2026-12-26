@@ -60,6 +60,7 @@ export class PokemonData {
 
   public boss: boolean;
   public bossSegments: number;
+  public storyBossPhase: number;
 
   // Effects that need to be preserved between waves
   public summonData: PokemonSummonData;
@@ -135,6 +136,7 @@ export class PokemonData {
 
     this.boss = (source instanceof EnemyPokemon && !!source.bossSegments) || (!this.player && !!source.boss);
     this.bossSegments = source.bossSegments ?? 0;
+    this.storyBossPhase = source instanceof EnemyPokemon ? source.storyBossPhase : (source.storyBossPhase ?? 0);
 
     this.summonData = new PokemonSummonData(source.summonData);
     this.battleData = new PokemonBattleData(source.battleData);

@@ -9,6 +9,7 @@ import i18next from "i18next";
 export enum Tutorial {
   INTRO = "INTRO",
   ACCESS_MENU = "ACCESS_MENU",
+  BATTLE_BASICS = "BATTLE_BASICS",
   MENU = "MENU",
   STARTER_SELECT = "STARTER_SELECT",
   POKEDEX = "POKEDEX",
@@ -31,6 +32,11 @@ const tutorialHandlers = {
   [Tutorial.INTRO]: () => {
     return new Promise<void>(resolve => {
       globalScene.ui.showText(i18next.t("tutorial:intro"), { callback: () => resolve(), prompt: true });
+    });
+  },
+  [Tutorial.BATTLE_BASICS]: () => {
+    return new Promise<void>(resolve => {
+      showTutorialDialogue("tutorial:battleBasics", () => globalScene.ui.showText("", { callback: resolve }));
     });
   },
   [Tutorial.ACCESS_MENU]: () => {
@@ -99,7 +105,7 @@ const tutorialHandlers = {
  */
 export async function handleTutorial(tutorial: Tutorial): Promise<boolean> {
   if (!activeOverrides.BYPASS_TUTORIAL_SKIP_OVERRIDE) {
-    if (!settings.general.enableTutorials) {
+    if (!(globalScene.gameMode?.storyTutorialEnabled ?? settings.general.enableTutorials)) {
       return false;
     }
 

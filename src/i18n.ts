@@ -8,6 +8,10 @@ import i18next from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import HttpBackend from "i18next-http-backend";
 import { KoreanPostpositionProcessor } from "i18next-korean-postposition-processor";
+import beginnerTutorialEn from "./beginner-tutorial-en.json";
+import beginnerTutorialZh from "./beginner-tutorial-zh.json";
+import storyRouteEn from "./story-route-en.json";
+import storyRouteZh from "./story-route-zh.json";
 
 // #region Interfaces/Types
 
@@ -239,6 +243,11 @@ await i18next
       await initFonts(localStorage.getItem("prLang") ?? undefined);
     },
   );
+
+i18next.addResourceBundle("en", "tutorial", beginnerTutorialEn, true, true);
+i18next.addResourceBundle("zh-Hans", "tutorial", beginnerTutorialZh, true, true);
+i18next.addResourceBundle("en", "storyRoute", storyRouteEn, true, true);
+i18next.addResourceBundle("zh-Hans", "storyRoute", storyRouteZh, true, true);
 
 // #endregion Init
 

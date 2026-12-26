@@ -11,6 +11,7 @@ import { bypassLogin } from "#constants/app-constants";
 import { getDailyRunStarters, startDailyEventChallenges } from "#data/daily-run";
 import { modifierTypes } from "#data/data-lists";
 import { Gender } from "#data/gender";
+import { type StoryRoute, storyRoutes } from "#data/story-routes";
 import { BattleType } from "#enums/battle-type";
 import { GameModes } from "#enums/game-modes";
 import { ModifierPoolType } from "#enums/modifier-pool-type";
@@ -31,6 +32,8 @@ export class TitlePhase extends Phase {
   public readonly phaseName = "TitlePhase";
 
   private loaded = false;
+  private chosenStoryRoute?: StoryRoute["key"];
+  private storyTutorialEnabled = false;
   // TODO: Make `end` take a `GameModes` as a parameter rather than storing it on the class itself
   private gameMode: GameModes;
 
@@ -109,7 +112,7 @@ export class TitlePhase extends Phase {
           newGameOptions.push({
             label: GameMode.getModeName(GameModes.CLASSIC),
             handler: () => {
-              setModeAndEnd(GameModes.CLASSIC);
+              this.showStoryRouteOptions();
               return true;
             },
           });
@@ -195,6 +198,63 @@ export class TitlePhase extends Phase {
     );
     const config: OptionSelectModeConfig = { options, blockCancelButton: true };
     await ui.setMode(UiMode.TITLE, config);
+  }
+
+  private showStoryRouteOptions(): void {
+    const { ui } = globalScene;
+    ui.setMode(UiMode.MESSAGE);
+    const options: OptionSelectItem[] = storyRoutes.map(route => ({
+      label: `${i18next.t(`storyRoute:hero.${route.hero}`)} / ${speciesDataRegistry.getSpecies(route.boss).getName()}`,
+      handler: () => {
+        this.chosenStoryRoute = route.key;
+        this.showStoryTutorialOptions();
+        return true;
+      },
+    }));
+    options.push({
+      label: i18next.t("menu:cancel"),
+      handler: () => {
+        globalScene.phaseManager.toTitleScreen();
+        super.end();
+        return true;
+      },
+    });
+    ui.showText(i18next.language.startsWith("zh") ? "选择最终 Boss 与同行女主" : "Choose a final Boss and companion", {
+      callback: () => ui.setOverlayMode(UiMode.OPTION_SELECT, { options, maxOptions: 7, yOffset: 48 }),
+    });
+  }
+
+  private showStoryTutorialOptions(): void {
+    const { ui } = globalScene;
+    ui.setMode(UiMode.MESSAGE);
+    const finish = (enabled: boolean) => {
+      this.storyTutorialEnabled = enabled;
+      this.gameMode = GameModes.CLASSIC;
+      ui.setMode(UiMode.MESSAGE);
+      ui.clearText();
+      this.end();
+      return true;
+    };
+    const options: OptionSelectItem[] = [
+      {
+        label: i18next.language.startsWith("zh") ? "跳过教程（默认）" : "Skip tutorials (default)",
+        handler: () => finish(false),
+      },
+      {
+        label: i18next.language.startsWith("zh") ? "开启新手教程" : "Enable beginner tutorials",
+        handler: () => finish(true),
+      },
+      {
+        label: i18next.t("menu:cancel"),
+        handler: () => {
+          this.showStoryRouteOptions();
+          return true;
+        },
+      },
+    ];
+    ui.showText(i18next.language.startsWith("zh") ? "是否开启教程？" : "Enable tutorials?", {
+      callback: () => ui.setOverlayMode(UiMode.OPTION_SELECT, { options, yOffset: 48 }),
+    });
   }
 
   // TODO: Make callers actually wait for the save slot to load
@@ -358,6 +418,10 @@ export class TitlePhase extends Phase {
   public override end(): void {
     if (!this.loaded && !globalScene.gameMode.isDaily) {
       globalScene.gameMode = getGameMode(this.gameMode);
+      if (this.gameMode === GameModes.CLASSIC) {
+        globalScene.gameMode.storyRouteKey = this.chosenStoryRoute;
+        globalScene.gameMode.storyTutorialEnabled = this.storyTutorialEnabled;
+      }
       if (this.gameMode === GameModes.CHALLENGE) {
         globalScene.phaseManager.pushNew("SelectChallengePhase");
       } else {

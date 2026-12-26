@@ -9,6 +9,7 @@ import {
   SpeciesFormChangeArenaResetTrigger,
   SpeciesFormChangeCompoundTrigger,
   SpeciesFormChangeItemTrigger,
+  SpeciesFormChangeManualTrigger,
   SpeciesFormChangePreMoveTrigger,
   SpeciesFormChangePreSummonTrigger,
 } from "#data/form-change-triggers";
@@ -9360,6 +9361,18 @@ export function initGenerationSix(): SpeciesDataMapConfig {
     starterCost: 9,
     evolutions: [],
     formChanges: [
+      new SpeciesFormChange({
+        speciesId: SpeciesId.ZYGARDE,
+        preFormKey: "50",
+        evoFormKey: "complete",
+        trigger: new SpeciesFormChangeManualTrigger(),
+      }),
+      new SpeciesFormChange({
+        speciesId: SpeciesId.ZYGARDE,
+        preFormKey: "10",
+        evoFormKey: "10-complete",
+        trigger: new SpeciesFormChangeManualTrigger(),
+      }),
       // TODO: A form change condition for 50% and 10% Complete Forms will be needed for Mega Zygarde
       new SpeciesFormChange({
         speciesId: SpeciesId.ZYGARDE,
@@ -9785,6 +9798,13 @@ export function initGenerationSix(): SpeciesDataMapConfig {
         preFormKey: "",
         evoFormKey: "unbound",
         trigger: new SpeciesFormChangeItemTrigger(FormChangeItem.PRISON_BOTTLE),
+        conditions: [],
+      }),
+      new SpeciesFormChange({
+        speciesId: SpeciesId.HOOPA,
+        preFormKey: "",
+        evoFormKey: "unbound",
+        trigger: new SpeciesFormChangeManualTrigger(),
         conditions: [],
       }),
     ],

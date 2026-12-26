@@ -1,7 +1,11 @@
 import { EVOLVE_MOVE, RELEARN_MOVE } from "#app/constants";
 import { EvoCondKey, EvolutionItem, SpeciesEvolution, SpeciesFormEvolution } from "#balance/pokemon-evolutions";
 import { GrowthRate } from "#data/exp";
-import { SpeciesFormChangeAbilityTrigger, SpeciesFormChangeItemTrigger } from "#data/form-change-triggers";
+import {
+  SpeciesFormChangeAbilityTrigger,
+  SpeciesFormChangeItemTrigger,
+  SpeciesFormChangeManualTrigger,
+} from "#data/form-change-triggers";
 import { Gender } from "#data/gender";
 import {
   getSpeciesDependentFormChangeCondition,
@@ -9003,6 +9007,12 @@ export function initGenerationSeven(): SpeciesDataMapConfig {
     starterCost: 8,
     evolutions: [],
     formChanges: [
+      new SpeciesFormChange({
+        speciesId: SpeciesId.NECROZMA,
+        preFormKey: "",
+        evoFormKey: "ultra",
+        trigger: new SpeciesFormChangeManualTrigger(),
+      }),
       new SpeciesFormChange({
         speciesId: SpeciesId.NECROZMA,
         preFormKey: "",

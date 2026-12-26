@@ -38,6 +38,8 @@ export interface SystemSaveData {
   gender: PlayerGender;
   dexData: DexData;
   starterData: StarterData;
+  dreamPartnerId?: StarterSpeciesId | undefined;
+  secondDreamPartnerId?: StarterSpeciesId | undefined;
   gameStats: GameStats;
   unlocks: Unlocks;
   achvUnlocks: AchvUnlocks;

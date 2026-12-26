@@ -2,7 +2,6 @@ import { VALUE_REDUCTION_MAX } from "#app/constants";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
-import { speciesEggMoves } from "#balance/egg-moves";
 import {
   getPassiveCandyCount,
   getSameSpeciesEggCandyCounts,
@@ -23,7 +22,7 @@ import { RibbonData } from "#system/ribbon-data";
 import type { DexAttrProps, DexEntry, StarterDataEntry, StarterPreferences } from "#types/save-data";
 import type { DefinedSpeciesDetails, SpeciesDetails } from "#types/starter-select-types";
 import type { StarterSpeciesId } from "#types/starter-species-id";
-import { SortCriteria, type SortDirection } from "#ui/dropdown";
+import { SortCriteria, SortDirection } from "#ui/dropdown";
 import { applyChallenges, checkStarterValidForChallenge } from "#utils/challenge-utils";
 import { deepCopy } from "#utils/data";
 import { ValueHolder } from "#utils/value-holder";
@@ -392,6 +391,9 @@ function getStarterDefaultAbilityIndex(starterId: StarterSpeciesId): number {
   const abilityAttr = starterData.abilityAttr;
   const species = speciesDataRegistry.getSpecies(starterId);
 
+  if (globalScene.gameData.isDreamPartner(starterId) && abilityAttr & AbilityAttr.ABILITY_HIDDEN) {
+    return 2;
+  }
   if (abilityAttr & AbilityAttr.ABILITY_1) {
     return 0;
   }
@@ -468,13 +470,18 @@ export function getPartyValue(party: StarterSpeciesId[]): number {
  * @param dir - The direction in which the species should be sorted
  */
 export function sortStarterSpecies(speciesIds: StarterSpeciesId[], sort: SortCriteria, dir: SortDirection): void {
-  speciesIds.sort((a, b) => {
-    const { gameData } = globalScene;
-    const { dexData, starterData } = gameData;
+  const { gameData } = globalScene;
+  const { dexData, starterData, dreamPartnerIds } = gameData;
 
+  // Pin both partners in selection order only in the default view.
+  const defaultOrder = (id: StarterSpeciesId) => {
+    const index = dreamPartnerIds.indexOf(id);
+    return index < 0 ? id : index - dreamPartnerIds.length;
+  };
+  speciesIds.sort((a, b) => {
     switch (sort) {
       case SortCriteria.NUMBER:
-        return (a - b) * -dir;
+        return dir === SortDirection.ASC ? defaultOrder(a) - defaultOrder(b) : b - a;
       case SortCriteria.COST:
         return (gameData.getSpeciesStarterValue(a) - gameData.getSpeciesStarterValue(b)) * -dir;
       case SortCriteria.CANDY: {
@@ -511,24 +518,6 @@ export function sortStarterSpecies(speciesIds: StarterSpeciesId[], sort: SortCri
  * @returns An array of move IDs
  */
 export function getStarterMoves(starterId: StarterSpeciesId, formIndex: number): MoveId[] {
-  const starterMoves: MoveId[] = [];
   const { starterDataEntry } = getStarterData(starterId);
-
-  const levelMoves = speciesDataRegistry.getLevelMoves(starterId, formIndex);
-  applyChallenges(ChallengeType.LEVEL_UP_MOVESET, speciesDataRegistry.getSpecies(starterId), levelMoves);
-  for (const [level, moveId] of levelMoves) {
-    if (level > 0 && level <= 5) {
-      starterMoves.push(moveId);
-    }
-  }
-
-  if (Object.hasOwn(speciesEggMoves, starterId)) {
-    for (let em = 0; em < 4; em++) {
-      if (starterDataEntry.eggMoves & (1 << em)) {
-        starterMoves.push(speciesEggMoves[starterId][em]);
-      }
-    }
-  }
-
-  return starterMoves;
+  return speciesDataRegistry.getPokemonSpeciesForm(starterId, formIndex).getStarterMoves(starterDataEntry.eggMoves);
 }

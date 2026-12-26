@@ -9,13 +9,15 @@ import { settings } from "#app/global-settings-manager";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
 import type { AnySound } from "#audio/audio-manager";
 import { speciesEggMoves } from "#balance/egg-moves";
+import { allMoves } from "#data/data-lists";
 import type { GrowthRate } from "#data/exp";
 import { Gender } from "#data/gender";
 import { AbilityId } from "#enums/ability-id";
 import { ChallengeType } from "#enums/challenge-type";
+import { Challenges } from "#enums/challenges";
 import { DexAttr } from "#enums/dex-attr";
 import { EvoLevelThresholdKind } from "#enums/evo-level-threshold-kind";
-import type { MoveId } from "#enums/move-id";
+import { MoveId } from "#enums/move-id";
 import { PartyMemberStrength } from "#enums/party-member-strength";
 import type { RegularPokemonType } from "#enums/pokemon-type";
 import { SpeciesFormKey } from "#enums/species-form-key";
@@ -652,7 +654,37 @@ export abstract class PokemonSpeciesForm {
     return `cry/${ret}`;
   }
 
+  /** Shared by move selection and the final check when creating the player's party. */
+  public getStarterMoves(eggMoves: number): MoveId[] {
+    const levelMoves = speciesDataRegistry.getLevelMoves(this.speciesId, this.formIndex);
+    applyChallenges(ChallengeType.LEVEL_UP_MOVESET, this, levelMoves);
+    const starterMoves = levelMoves.filter(([level]) => level > 0 && level <= 5).map(([, move]) => move);
+    // Validation receives the raw save's egg flags even when the challenge masks them in the UI.
+    if (
+      globalScene.gameMode.isFreshStartChallenge()
+      || globalScene.gameMode.hasChallenge(Challenges.MOVESET_RANDOMIZER)
+    ) {
+      return starterMoves;
+    }
+
+    if (Object.hasOwn(speciesEggMoves, this.speciesId)) {
+      starterMoves.push(...speciesEggMoves[this.speciesId].filter((_, i) => eggMoves & (1 << i)));
+    }
+    if (!globalScene.gameData.isDreamPartner(this.speciesId)) {
+      return starterMoves;
+    }
+
+    // Keep the usual opening moves first. The player can swap in the rest via Manage Moves.
+    starterMoves.push(...levelMoves.map(([, move]) => move), ...this.getTms(this.formIndex));
+    return [...new Set(starterMoves)].filter(move => move !== MoveId.NONE && !allMoves[move].isUnimplemented);
+  }
+
   validateStarterMoveset(moveset: StarterMoveset, eggMoves: number): boolean {
+    if (globalScene.gameData.isDreamPartner(this.speciesId)) {
+      const moves = this.getStarterMoves(eggMoves);
+      return moveset.every(move => moves.includes(move));
+    }
+
     const rootSpeciesId = this.getRootSpeciesId();
     for (const moveId of moveset) {
       if (Object.hasOwn(speciesEggMoves, rootSpeciesId)) {

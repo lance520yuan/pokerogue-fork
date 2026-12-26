@@ -226,6 +226,9 @@ export class SpriteSubmitter extends FieldSpriteSubmitter {
       parent instanceof Pokemon || parent instanceof Trainer || parent instanceof MysteryEncounterIntroVisuals;
     const field = (isEntityObj ? parent.parentContainer : parent) ?? null;
     const entityScale = isEntityObj ? parent.scale : sprite.scale;
+    // High-resolution trainer layers are scaled inside the entity. The shadow
+    // shader measures their bounds in field units, not source texels.
+    const layerScale = parent instanceof Trainer ? sprite.scale : 1;
 
     out.tone = data.tone ?? ZERO4;
     const tera = data.isTerastallized ? (data.teraColor ?? ZERO3) : ZERO3;
@@ -235,9 +238,9 @@ export class SpriteSubmitter extends FieldSpriteSubmitter {
     out.yCenter = sprite.originY === 0.5;
     out.fieldScale = field?.scale || 1;
     out.relPosition = computeRelPosition(sprite, isEntityObj, field, !!data.ignoreFieldPos);
-    out.size = [sprite.frame.width, sprite.height];
+    out.size = [sprite.frame.width * layerScale, sprite.height * layerScale];
     out.texSize = [sprite.texture.source[0].width, sprite.texture.source[0].height];
-    out.yOffset = sprite.height - sprite.frame.height * entityScale;
+    out.yOffset = (sprite.height - sprite.frame.height * entityScale) * layerScale;
 
     if (settings.display.enableFusionPaletteSwaps) {
       const ignoreOverride = !!data.ignoreOverride;
@@ -261,8 +264,8 @@ export class SpriteSubmitter extends FieldSpriteSubmitter {
     if (out.hasShadow && field) {
       const fieldScaleRatio = field.scale / 6;
       out.shadowBaseY = ((isEntityObj ? parent.y : sprite.y + sprite.height) * 6) / fieldScaleRatio;
-      out.shadowPadding = (Math.ceil(sprite.height * 0.05 + Math.max(out.yShadowOffset, 0)) * 6) / fieldScaleRatio;
-      out.frameHeightScaled = sprite.frame.height * entityScale;
+      out.shadowPadding = (Math.ceil(out.size[1] * 0.05 + Math.max(out.yShadowOffset, 0)) * 6) / fieldScaleRatio;
+      out.frameHeightScaled = sprite.frame.height * entityScale * layerScale;
     }
 
     this["_renderOptions"].spriteData = out;

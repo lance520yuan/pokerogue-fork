@@ -24,8 +24,15 @@ ls:
       .ts: snake_case
       <<: *cfg
    test: *src
+   selfhost:
+      <<: *cfg
+      .ts: snake_case
 ignore:
    - .pnpm-store
+   - .agents
+   - scripts/__pycache__
+   - selfhost/__pycache__
+   - selfhost/backend/__pycache__
    - node_modules
    - .vscode
    - .github

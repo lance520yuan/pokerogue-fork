@@ -15,6 +15,7 @@ import { BgmBar } from "#ui/bgm-bar";
 import { OptionSelectUiHandler } from "#ui/option-select-ui-handler";
 import { addTextObject } from "#ui/text";
 import { addWindow, WindowVariant } from "#ui/ui-theme";
+import { openVoucherRewardsModal } from "#ui/voucher-rewards-modal";
 import { fixedInt, sessionIdKey } from "#utils/common";
 import { getCookie } from "#utils/cookies";
 import { getEnumValues } from "#utils/enums";
@@ -45,6 +46,7 @@ enum MenuOptions {
   STATS,
   EGG_LIST,
   EGG_GACHA,
+  VOUCHER_REWARDS,
   POKEDEX,
   MANAGE_DATA,
   COMMUNITY,
@@ -196,7 +198,10 @@ export class MenuUiHandler extends OptionSelectUiHandler {
       }
 
       return {
-        label: `${i18next.t(`menuUiHandler:${toCamelCase(MenuOptions[option])}`)}`,
+        label:
+          option === MenuOptions.VOUCHER_REWARDS
+            ? i18next.t("menuUiHandler:voucherRewards", { defaultValue: "签到 / 领券" })
+            : `${i18next.t(`menuUiHandler:${toCamelCase(MenuOptions[option])}`)}`,
         handler: () => this.optionSelected(option),
         keepOpen: true,
         ...conditionalOpts,
@@ -205,7 +210,7 @@ export class MenuUiHandler extends OptionSelectUiHandler {
 
     return {
       options,
-      maxOptions: 10,
+      maxOptions: 11,
       blockCancelButton: true, // we take care of closing the menu in this handler
       yOffset: 1,
       onResize: (w: number, _h: number) => {
@@ -603,6 +608,11 @@ export class MenuUiHandler extends OptionSelectUiHandler {
       case MenuOptions.EGG_GACHA:
         ui.revertMode();
         ui.setOverlayMode(UiMode.EGG_GACHA);
+        success = true;
+        break;
+      case MenuOptions.VOUCHER_REWARDS:
+        ui.revertMode();
+        openVoucherRewardsModal();
         success = true;
         break;
       case MenuOptions.POKEDEX:

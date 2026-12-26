@@ -1,5 +1,6 @@
 import { globalScene } from "#app/global-scene";
 import { LANGUAGE_MAX_OPTIONS } from "#constants/app-constants";
+import { Button } from "#enums/buttons";
 import { UiMode } from "#enums/ui-mode";
 import { SUPPORTED_LANGUAGE_ENTRIES } from "#system/supported-languages";
 import type { ModalConfig, OptionSelectItem, OptionSelectModeConfig } from "#types/ui-types";
@@ -40,6 +41,28 @@ export abstract class LoginRegisterInfoContainerUiHandler extends FormModalUiHan
   private changeLanguageImage: Phaser.GameObjects.Image;
   private infoContainer: Phaser.GameObjects.Container;
   private lastFocusedInput: InputText | null = null;
+
+  public override processInput(button: Button): boolean {
+    // Physical keyboard bindings can also be characters in a username or password.
+    if (globalScene.inputMethod !== "touch" || this.inputs.length === 0) {
+      return super.processInput(button);
+    }
+    if (this.tween?.isPlaying() || !this.buttonBgs[0].input?.enabled) {
+      return false;
+    }
+    if (button === Button.CANCEL && this.cancelAction) {
+      this.cancelAction();
+      return true;
+    }
+    if (button === Button.UP || button === Button.DOWN) {
+      const current = this.inputs.findIndex(input => input.isFocused);
+      const step = button === Button.UP ? -1 : 1;
+      const count = this.inputs.length;
+      this.inputs[current < 0 ? 0 : (current + step + count) % count].setFocus();
+      return true;
+    }
+    return super.processInput(button === Button.ACTION ? Button.SUBMIT : button);
+  }
 
   public override getReadableErrorMessage(error: string): string {
     if (!error) {

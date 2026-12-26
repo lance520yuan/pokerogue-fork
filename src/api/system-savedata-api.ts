@@ -1,4 +1,5 @@
 import { ApiBase } from "#api/api-base";
+import type { DreamAnswers, DreamPartnerSlot } from "#system/dream-partner";
 import type {
   GetSystemSavedataRequest,
   UpdateSystemSavedataRequest,
@@ -9,6 +10,39 @@ import type { SystemSaveData } from "#types/save-data";
 
 /** A wrapper for PokéRogue system savedata API requests. */
 export class PokerogueSystemSavedataApi extends ApiBase {
+  public previewDreamPartner(
+    answers: DreamAnswers,
+    slot: DreamPartnerSlot,
+    clientSessionId: string,
+  ): Promise<number | null> {
+    return this.requestDreamPartner("preview", { answers, slot, clientSessionId });
+  }
+
+  public confirmDreamPartner(
+    dreamPartnerId: number,
+    slot: DreamPartnerSlot,
+    clientSessionId: string,
+  ): Promise<number | null> {
+    return this.requestDreamPartner("confirm", { dreamPartnerId, slot, clientSessionId });
+  }
+
+  /** Returns null only when a new account still needs its first system save. */
+  private async requestDreamPartner(action: "preview" | "confirm", payload: object): Promise<number | null> {
+    const response = await this.doFetch(`/dream/${action}`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000),
+    });
+    const result = await response.json();
+    if (response.status === 409 && result.error === "save does not exist") {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(result.error ?? "Dream partner unavailable");
+    }
+    return result.dreamPartnerId;
+  }
+
   /**
    * Get a system savedata.
    * @param params The {@linkcode GetSystemSavedataRequest} to send

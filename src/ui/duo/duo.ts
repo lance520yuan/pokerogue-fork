@@ -16,6 +16,10 @@ const errors: Record<string, string> = {
   already_ready: "搭档已经锁定",
   invalid_action: "当前指令不可用，请重新选择",
   invalid_starter: "请选择可用搭档",
+  invalid_team: "请选择 1 到 6 只不同的初始宝可梦",
+  invalid_items: "请为每只宝可梦选择一个道具，每队最多一个 Mega 和一个超极巨化",
+  locked_starter: "有成员尚未解锁，请重新选队",
+  not_drafting: "房间状态已改变，正在更新",
   rate_limited: "尝试过于频繁，请稍后再试",
   login_required: "登录已过期，请刷新页面重新登录",
 };
@@ -39,7 +43,7 @@ class DuoSession {
   public start(): void {
     const { signal } = this.lifetime;
     this.dialog.id = "duo";
-    this.dialog.setAttribute("aria-label", "双人闯关");
+    this.dialog.setAttribute("aria-label", "双人联机");
     document.body.append(this.dialog);
     this.dialog.showModal();
     this.dialog.addEventListener(
@@ -90,7 +94,7 @@ class DuoSession {
       const next = await duoApi.send(request, controller.signal);
       if (this.activeRequest === controller && this.dialog.open) {
         this.update(next, request.type === "leave");
-        if (!next || next.battle?.phase === "won" || next.battle?.phase === "lost") {
+        if (!next || (next.battle && ["won", "lost", "draw"].includes(next.battle.phase))) {
           delay = 0;
         }
       }
@@ -125,7 +129,7 @@ class DuoSession {
 
   private update(next: DuoRoom | null, leaving: boolean): void {
     const previous = this.room;
-    this.view.notice(previous && !next && !leaving ? "队友已离开或房间已过期" : "");
+    this.view.notice(previous && !next && !leaving ? "对方已离开或房间已过期" : "");
     if (JSON.stringify(previous) === JSON.stringify(next)) {
       return;
     }
@@ -133,7 +137,8 @@ class DuoSession {
     this.room = next;
     if (next?.battle && previous?.round !== next.round) {
       const phase = next.battle.phase;
-      audioManager.playSound(phase === "won" || phase === "reward" ? "se/level_up_fanfare" : "se/hit");
+      const won = next.mode === "duel" ? next.battle.winner === next.seat : phase === "won";
+      audioManager.playSound(won || phase === "reward" ? "se/level_up_fanfare" : "se/hit");
     }
   }
 

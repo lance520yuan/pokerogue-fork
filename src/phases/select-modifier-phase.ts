@@ -5,6 +5,7 @@ import { ModifierPoolType } from "#enums/modifier-pool-type";
 import type { ModifierTier } from "#enums/modifier-tier";
 import { PartyUiMode } from "#enums/party-ui-mode";
 import { UiMode } from "#enums/ui-mode";
+import { evaluateGimmickPity, isGimmickModifierType, resetGimmickPity } from "#modifiers/gimmick-pity";
 import type { Modifier } from "#modifiers/modifier";
 import {
   ExtraModifierModifier,
@@ -273,6 +274,9 @@ export class SelectModifierPhase extends BattlePhase {
    */
   private applyModifier(modifier: Modifier, cost = -1, playSound = false): void {
     const result = globalScene.addModifier(modifier, false, playSound, undefined, undefined, cost);
+    if (result && isGimmickModifierType(modifier.type)) {
+      resetGimmickPity(globalScene.seed);
+    }
     // Queue a copy of this phase when applying a TM or Memory Mushroom.
     // If the player selects either of these, then escapes out of consuming them,
     // they are returned to a shop in the same state.
@@ -473,12 +477,35 @@ export class SelectModifierPhase extends BattlePhase {
   }
 
   getModifierTypeOptions(modifierCount: number): ModifierTypeOption[] {
-    return getPlayerModifierTypeOptions(
+    const party = globalScene.getPlayerParty();
+    const options = getPlayerModifierTypeOptions(
       modifierCount,
-      globalScene.getPlayerParty(),
+      party,
       globalScene.lockModifierTiers ? this.modifierTiers : undefined,
       this.customModifierSettings,
     );
+
+    if (
+      !this.isCopy
+      && this.rerollCount === 0
+      && !this.customModifierSettings
+      && !globalScene.gameMode.isDaily
+      && options.length > 0
+      && globalScene.currentBattle
+    ) {
+      const pityFunc = evaluateGimmickPity(party, options, globalScene.currentBattle.waveIndex, globalScene.seed);
+      if (pityFunc) {
+        const pityOptions = getPlayerModifierTypeOptions(1, party, undefined, {
+          guaranteedModifierTypeFuncs: [pityFunc],
+          fillRemaining: false,
+        });
+        if (pityOptions.length > 0) {
+          options[options.length - 1] = pityOptions[0];
+        }
+      }
+    }
+
+    return options;
   }
 
   copy(): SelectModifierPhase {

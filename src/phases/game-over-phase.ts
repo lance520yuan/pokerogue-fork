@@ -193,6 +193,7 @@ export class GameOverPhase extends BattlePhase {
             if (!firstClear) {
               phaseManager.unshiftNew("GameOverModifierRewardPhase", modifierTypes.VOUCHER_PREMIUM);
             }
+            this.awardDreamPartnerBonus();
           }
           this.getRunHistoryEntry().then(runHistoryEntry => {
             gameData.saveRunHistory(runHistoryEntry, this.isVictory);
@@ -225,6 +226,24 @@ export class GameOverPhase extends BattlePhase {
         }
       });
     });
+  }
+
+  /** One bonus per eligible clear, even if both partners or multiple evolutions are present. */
+  private awardDreamPartnerBonus(): void {
+    const party = globalScene.getPlayerParty();
+    // As with ribbons, check both roots for lines with two selectable starters (Pichu and Pikachu).
+    const partners = globalScene.gameData.dreamPartnerIds.filter(id => {
+      const matches = (species: PokemonSpecies) =>
+        species.getRootSpeciesId() === id || species.getRootSpeciesId(true) === id;
+      return party.some(p => matches(p.species) || (p.fusionSpecies && matches(p.fusionSpecies)));
+    });
+    if (partners.length > 0) {
+      globalScene.phaseManager.unshiftNew(
+        "GameOverModifierRewardPhase",
+        modifierTypes.VOUCHER_PLUS,
+        partners.map(id => speciesDataRegistry.getSpecies(id).name),
+      );
+    }
   }
 
   private handleGameOver(): void {

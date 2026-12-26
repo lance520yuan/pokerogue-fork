@@ -22,6 +22,7 @@ export class TitleUiHandler extends OptionSelectUiHandler {
   private usernameLabel: Phaser.GameObjects.Text;
   private playerCountLabel: Phaser.GameObjects.Text;
   private highlight: Phaser.GameObjects.Graphics;
+  private rowHeight = ROW_HEIGHT;
   private rows: Phaser.GameObjects.Container;
 
   constructor() {
@@ -51,7 +52,6 @@ export class TitleUiHandler extends OptionSelectUiHandler {
     this.titleContainer.add([addTitleMark(globalScene, TITLE_INSET, 29), this.usernameLabel, this.playerCountLabel]);
 
     this.optionSelectBg.setVisible(false);
-    this.optionSelectText.setLineSpacing(12 + (ROW_HEIGHT - 16) * 6);
     this.rows = globalScene.add.container(0, 0);
     this.highlight = addTitleHighlight(globalScene, TITLE_BUTTON_WIDTH, ROW_HEIGHT - 2);
     this.optionSelectContainer.addAt([this.rows, this.highlight], 0);
@@ -77,16 +77,16 @@ export class TitleUiHandler extends OptionSelectUiHandler {
     const width = Math.max(TITLE_BUTTON_WIDTH, this.optionSelectBg.width);
     this.optionSelectContainer.setPosition(
       TITLE_INSET,
-      -globalScene.scaledCanvas.height + (count > 5 ? 104 : 98) - (count * ROW_HEIGHT) / 2,
+      -globalScene.scaledCanvas.height + (count > 5 ? 102 : 98) - (count * this.rowHeight) / 2,
     );
-    this.optionSelectText.setPosition(17, 2);
-    this.highlight.setScale(width / TITLE_BUTTON_WIDTH, 1);
+    this.optionSelectText.setPosition(17, (this.rowHeight - 16) / 2);
+    this.highlight.setScale(width / TITLE_BUTTON_WIDTH, (this.rowHeight - 2) / (ROW_HEIGHT - 2));
     this.setCursor(this.cursor);
 
     this.rows.removeAll(true);
     for (let index = 0; index < count; index++) {
       const row = globalScene.add
-        .rectangle(0, index * ROW_HEIGHT, width, ROW_HEIGHT - 2, 0x343553, 0.95)
+        .rectangle(0, index * this.rowHeight, width, this.rowHeight - 2, 0x343553, 0.95)
         .setOrigin(0)
         .setInteractive({ useHandCursor: true });
       row.on("pointerover", () => {
@@ -107,8 +107,8 @@ export class TitleUiHandler extends OptionSelectUiHandler {
   public override setCursor(cursor: number): boolean {
     const changed = super.setCursor(cursor);
     if (this.cursorObj) {
-      this.highlight.y = cursor * ROW_HEIGHT;
-      this.cursorObj.setPosition(10, this.highlight.y + 9);
+      this.highlight.y = cursor * this.rowHeight;
+      this.cursorObj.setPosition(10, this.highlight.y + this.rowHeight / 2 - 1);
     }
     return changed;
   }
@@ -116,6 +116,9 @@ export class TitleUiHandler extends OptionSelectUiHandler {
   public override show(args: [OptionSelectModeConfig]): boolean {
     const [config] = args;
     const options = config.options.map(option => ({ ...option, color: TextStyle.MESSAGE }));
+    // Fit continue, partner and duo between the title mark and the profile footer.
+    this.rowHeight = Math.min(ROW_HEIGHT, Math.floor(114 / options.length));
+    this.optionSelectText.setLineSpacing(12 + (this.rowHeight - 16) * 6);
     if (!super.show([{ ...config, options }])) {
       return false;
     }

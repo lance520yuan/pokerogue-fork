@@ -1,0 +1,405 @@
+#duo .mode-tabs,
+#duo .limits,
+#duo .draft-foot,
+#duo .directory-label,
+#duo .room-link,
+#duo .duel-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+}
+#duo .mode-tabs {
+  margin-right: auto;
+  gap: 0.26em;
+}
+#duo .mode-tabs button {
+  background: transparent;
+  color: #ccd5fa;
+}
+#duo .mode-tabs [aria-pressed="true"] {
+  background: #c84044;
+  color: white;
+  box-shadow: inset 0 -0.2em #ffc967;
+}
+#duo .duel-entry {
+  width: min(94%, 50em);
+}
+#duo .duel-entry .join {
+  margin: 1em auto 0;
+  width: min(100%, 18em);
+}
+#duo .directory {
+  display: grid;
+  gap: 0.8em;
+  min-width: 0;
+  background: #212341f5;
+  border: 2px solid #62688f;
+  border-radius: 0.48em;
+  padding: 1em;
+}
+#duo .directory .actions button {
+  flex: 1;
+  padding-inline: 0.35em;
+}
+#duo .directory-label {
+  color: var(--gold);
+  border-bottom: 1px solid #5e6689;
+  padding: 0.3em 0 0.5em;
+}
+#duo .refresh {
+  font-size: 0.8em;
+}
+#duo .rooms {
+  display: grid;
+  gap: 0.42em;
+  max-height: 9em;
+  min-height: 4em;
+  overflow: auto;
+  touch-action: pan-y;
+  align-content: start;
+}
+#duo .rooms > small {
+  margin-top: 1em;
+}
+#duo .room-link {
+  width: 100%;
+  background: #373c64;
+  min-width: 0;
+}
+#duo .room-link span,
+#duo .duel-label > :first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#duo .room-link b {
+  color: var(--mint);
+  white-space: nowrap;
+}
+#duo .duel-lobby {
+  width: min(95%, 56em);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75em;
+}
+#duo .duel-lobby .lineup {
+  background: #242745;
+  padding: 0.52em 0.8em;
+  border: 1px solid #505779;
+  border-radius: 0.4em;
+}
+#duo .duel-selection,
+#duo .draft,
+#duo .locked {
+  display: grid;
+  gap: 0.7em;
+}
+#duo .team-preview,
+#duo .draft-members {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+}
+#duo .team-preview {
+  min-height: 7em;
+}
+#duo .preview-member,
+#duo .draft-member {
+  display: grid;
+  gap: 0.25em;
+  justify-items: center;
+  min-width: 0;
+}
+#duo .preview-member canvas,
+#duo .team-preview > canvas {
+  width: 6em;
+  height: 5.5em;
+  max-width: 100%;
+}
+#duo .draft-member {
+  padding: 0.4em;
+  flex: 1;
+  max-width: 10em;
+  border: 2px solid #62678d;
+  position: relative;
+}
+#duo .draft-member canvas {
+  width: 4.1em;
+  height: 3.5em;
+  max-width: 100%;
+}
+#duo .draft-member small {
+  font-size: 0.74em;
+}
+#duo .draft-member[data-picked="true"]::after {
+  content: "✓";
+  position: absolute;
+  top: 0.05em;
+  right: 0.3em;
+  color: var(--mint);
+}
+#duo .offers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55em;
+}
+#duo .offer {
+  display: grid;
+  align-content: center;
+  gap: 0.36em;
+  min-height: 5.3em;
+  padding: 0.44em;
+  border: 2px solid #727ba0;
+}
+#duo .offer[data-kind="mega"] {
+  background: #58387b;
+  border-color: #9863cd;
+}
+#duo .offer[data-kind="gigantamax"] {
+  background: #793450;
+  border-color: #c76580;
+}
+#duo .offer[aria-pressed="true"],
+#duo .draft-member[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px #ffdc7950;
+  color: var(--gold);
+}
+#duo .limits small {
+  color: var(--gold);
+}
+#duo .offer small {
+  line-height: 1.25;
+}
+#duo .versus {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#duo .duel-field {
+  flex: 1;
+  min-height: 10em;
+  position: relative;
+  background-size: 100% 100%;
+  overflow: hidden;
+}
+#duo .duel-stats {
+  position: absolute;
+  width: min(43%, 23em);
+  display: grid;
+  gap: 0.1em;
+  z-index: 1;
+  background: #242340f2;
+  color: var(--paper);
+  border: 0.15em solid #a7aed2;
+  padding: 0.35em 0.8em;
+  border-radius: 0.7em 0.25em;
+  box-shadow: 0 0.18em #19142c;
+  text-align: left;
+}
+#duo .duel-stats meter {
+  width: 100%;
+  height: 0.65em;
+}
+#duo .duel-label span {
+  font-size: 0.88em;
+  white-space: nowrap;
+}
+#duo .duel-label small:last-child {
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  font-size: 0.78em;
+}
+#duo .home-side .duel-stats {
+  bottom: 5%;
+  right: 4%;
+  border-left: 0.55em solid #43c3a9;
+}
+#duo .home-side .duel-label small {
+  color: var(--mint);
+}
+#duo .away-side .duel-stats {
+  top: 5%;
+  left: 4%;
+  border-left: 0.55em solid #e36657;
+}
+#duo .away-side .duel-label small {
+  color: #ffb396;
+}
+#duo .duel-avatar {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+}
+#duo .home-side .duel-avatar {
+  bottom: -2%;
+  left: 6%;
+  width: 38%;
+  height: 65%;
+}
+#duo .away-side .duel-avatar {
+  right: 9%;
+  top: 3%;
+  width: 30%;
+  height: 52%;
+}
+#duo .duel-avatar canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  object-position: center bottom;
+}
+#duo .duel-avatar::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 10%;
+  width: 80%;
+  height: 14%;
+  border-radius: 50%;
+  background: #18322f55;
+  box-shadow: 0 0.3em #31482b66;
+}
+#duo .duel-avatar b {
+  z-index: 2;
+}
+#duo .duel-controls {
+  padding: 0.12em 0 0.4em;
+}
+#duo .duel-controls > .wait {
+  display: block;
+  text-align: center;
+  padding: 1.62em 0;
+}
+#duo .bench {
+  display: flex;
+  gap: 0.38em;
+  justify-content: center;
+  padding: 0.4em;
+}
+#duo .reserve {
+  display: grid;
+  gap: 0.2em;
+  align-content: center;
+  padding: 0.38em;
+  min-height: 3.9em;
+}
+#duo .reserve small:last-of-type {
+  color: var(--mint);
+}
+@media (max-aspect-ratio: 6 / 5) {
+  #duo .mode-tabs button,
+  #duo .mast .manage,
+  #duo .mast .close {
+    padding-inline: 0.38em;
+    font-size: 0.8em;
+  }
+  #duo .duel-entry {
+    gap: 1em;
+  }
+  #duo .duel-entry .rally canvas {
+    height: 4em;
+  }
+  #duo .duel-entry h1 {
+    font-size: 1.7em;
+  }
+  #duo .directory {
+    padding: 0.7em;
+    gap: 0.45em;
+  }
+  #duo .rooms {
+    max-height: 6em;
+    min-height: 2.4em;
+  }
+  #duo .rooms > small {
+    margin: 0;
+  }
+  #duo .draft-members,
+  #duo .team-preview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4em;
+    min-height: 0;
+  }
+  #duo .team-preview h2 {
+    grid-column: 1 / -1;
+    padding: 2em 0;
+  }
+  #duo .offers {
+    grid-template-columns: 1fr;
+    gap: 0.42em;
+  }
+  #duo .offer {
+    min-height: 3.65em;
+    padding: 0.35em;
+    gap: 0.12em;
+  }
+  #duo .draft-foot small {
+    font-size: 0.72em;
+    text-align: left;
+  }
+  #duo .equip {
+    white-space: nowrap;
+  }
+  #duo .draft-member canvas {
+    height: 2.7em;
+  }
+  #duo .duel-stats {
+    width: 73%;
+    font-size: 0.95em;
+  }
+  #duo .home-side .duel-stats {
+    bottom: 3%;
+  }
+  #duo .away-side .duel-stats {
+    top: 3%;
+  }
+  #duo .away-side .duel-avatar {
+    top: 24%;
+    right: 3%;
+    width: 46%;
+    height: 27%;
+  }
+  #duo .home-side .duel-avatar {
+    bottom: 24%;
+    left: 3%;
+    width: 48%;
+    height: 32%;
+  }
+  #duo .bench {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #duo .reserve {
+    min-height: 3em;
+    font-size: 0.9em;
+  }
+  #duo .bench .soft {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-height: 490px) and (min-aspect-ratio: 6 / 5) {
+  #duo .draft,
+  #duo .duel-lobby {
+    gap: 0.4em;
+  }
+  #duo .draft-member canvas {
+    height: 2.7em;
+  }
+  #duo .offer {
+    min-height: 4.75em;
+  }
+  #duo .duel-lobby .lineup {
+    padding: 0.25em 0.8em;
+  }
+  #duo .duel-stats {
+    font-size: 0.85em;
+  }
+  #duo .rooms {
+    max-height: 6em;
+  }
+}

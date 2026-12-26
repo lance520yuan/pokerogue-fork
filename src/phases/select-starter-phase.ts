@@ -9,6 +9,7 @@ import { Gender } from "#data/gender";
 import { ChallengeType } from "#enums/challenge-type";
 import { UiMode } from "#enums/ui-mode";
 import { overrideHeldItems, overrideModifiers } from "#modifiers/modifier";
+import { rememberTeam } from "#system/team-presets";
 import type { Starter } from "#types/save-data";
 import { SaveSlotUiMode } from "#ui/save-slot-select-ui-handler";
 import { applyChallenges } from "#utils/challenge-utils";
@@ -30,6 +31,7 @@ export class SelectStarterPhase extends Phase {
           return;
         }
         globalScene.sessionSlotId = slotId;
+        rememberTeam(starters.map(starter => starter.speciesId));
         this.initBattle(starters);
       });
     });

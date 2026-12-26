@@ -1,23 +1,27 @@
+import { speciesDataRegistry } from "#app/global-species-data-registry";
 import { getCachedUrl } from "#utils/fetch-utils";
 
 interface Frame {
+  filename: string;
   frame: { x: number; y: number; w: number; h: number };
   spriteSourceSize: { x: number; y: number };
   sourceSize: { w: number; h: number };
 }
 
 /** Reuse the game's packed sprites without loading a second battle scene. */
-async function loadSprite(species: number) {
-  const base = `images/pokemon/${species}`;
+async function loadSprite(key: string) {
+  const base = `images/pokemon/${key}`;
   const image = new Image();
   image.src = getCachedUrl(`${base}.png`);
   const [atlas] = await Promise.all([fetch(getCachedUrl(`${base}.json`)).then(r => r.json()), image.decode()]);
-  const frames: Frame[] = atlas.textures[0].frames;
+  // Both atlas formats occur in the starter pool. Packing order isn't playback order.
+  const frames: Frame[] = atlas.textures?.[0].frames ?? atlas.frames;
+  frames.sort((a, b) => a.filename.localeCompare(b.filename));
   return { image, frames };
 }
 
 export class DuoSprites {
-  private readonly cache = new Map<number, ReturnType<typeof loadSprite>>();
+  private readonly cache = new Map<string, ReturnType<typeof loadSprite>>();
   private readonly sprites = new Map<HTMLCanvasElement, (tick: number) => void>();
   private tick = 0;
   private readonly clock = window.setInterval(() => {
@@ -34,11 +38,13 @@ export class DuoSprites {
     }
   }, 110);
 
-  public add(species: number): HTMLCanvasElement {
+  public add(species: number, back = false, form?: string): HTMLCanvasElement {
     const canvas = document.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
-    const sprite = this.cache.get(species) ?? loadSprite(species);
-    this.cache.set(species, sprite);
+    const spriteId = form ?? speciesDataRegistry.getSpecies(species).getBaseSpriteKey(false, 0);
+    const key = back ? `back/${spriteId}` : spriteId;
+    const sprite = this.cache.get(key) ?? loadSprite(key);
+    this.cache.set(key, sprite);
     sprite
       .then(({ image, frames }) => {
         const ctx = canvas.getContext("2d");
@@ -65,7 +71,7 @@ export class DuoSprites {
         draw(this.tick);
         this.sprites.set(canvas, draw);
       })
-      .catch(() => this.cache.delete(species));
+      .catch(() => this.cache.delete(key));
     return canvas;
   }
 

@@ -27,10 +27,10 @@ ROUTES = [
 ]
 
 
-def crop_atlas(name):
-    data = json.loads((ATLASES / f"{name}.json").read_text())
+def crop_atlas(name, directory=ATLASES):
+    data = json.loads((directory / f"{name}.json").read_text())
     frame = data["textures"][0]["frames"][0] if "textures" in data else data["frames"][0]
-    src = Image.open(ATLASES / f"{name}.png").convert("RGBA")
+    src = Image.open(directory / f"{name}.png").convert("RGBA")
     box = frame["frame"]
     return src.crop((box["x"], box["y"], box["x"] + box["w"], box["y"] + box["h"]))
 
@@ -45,9 +45,9 @@ def card(route):
     for i in range(6):
         d.line((193 + i * 45, 22, 98 + i * 61, 278), fill="#32465e", width=1)
     d.polygon(((356, 14), (381, 58), (423, 68), (380, 77), (360, 118), (346, 77), (312, 68), (350, 56)), outline=accent)
-    portrait = Image.open(HEROES / f"story_{hero}.png").convert("RGBA").resize((95, 95), Image.Resampling.NEAREST)
+    portrait = crop_atlas(f"story_{hero}", HEROES).resize((112, 112), Image.Resampling.NEAREST)
     d.rounded_rectangle((27, 156, 151, 277), radius=16, fill="#31445e", outline=accent, width=3)
-    im.alpha_composite(portrait, (43, 169))
+    im.alpha_composite(portrait, (33, 160))
     try:
         sprite = crop_atlas(atlas)
     except (FileNotFoundError, KeyError):
@@ -55,8 +55,12 @@ def card(route):
     factor = min(3, 205 / sprite.width, 180 / sprite.height)
     sprite = sprite.resize((round(sprite.width * factor), round(sprite.height * factor)), Image.Resampling.NEAREST)
     im.alpha_composite(sprite, (347 - sprite.width // 2, 151 - sprite.height // 2))
-    font_bold = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
-    font_small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 17)
+    try:
+        font_bold = ImageFont.truetype("DejaVuSans-Bold.ttf", 22)
+        font_small = ImageFont.truetype("DejaVuSans.ttf", 17)
+    except OSError:
+        font_bold = ImageFont.load_default(size=22)
+        font_small = ImageFont.load_default(size=17)
     d.text((26, 25), hero.upper(), fill="#ffffff", font=font_bold)
     d.text((26, 56), theme, fill=accent, font=font_bold)
     d.text((188, 246), species, fill="#eff5ff", font=font_small)

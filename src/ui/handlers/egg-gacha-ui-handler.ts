@@ -1,3 +1,4 @@
+import { rewardsApi } from "#api/rewards-api";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
@@ -15,6 +16,7 @@ import type { ShowTextOptions } from "#types/ui-types";
 import { MessageUiHandler } from "#ui/message-ui-handler";
 import { addTextObject, getEggTierTextTint, getTextStyleOptions } from "#ui/text";
 import { addWindow } from "#ui/ui-theme";
+import { hasPendingVoucherRewards, openVoucherRewardsModal } from "#ui/voucher-rewards-modal";
 import { fixedInt, randSeedShuffle } from "#utils/common";
 import { getEnumValues } from "#utils/enums";
 import i18next from "i18next";
@@ -33,6 +35,7 @@ export class EggGachaUiHandler extends MessageUiHandler {
   private eggGachaSummaryContainer: Phaser.GameObjects.Container;
 
   private readonly voucherCountLabels: Phaser.GameObjects.Text[] = [];
+  private rewardsBadgeDot?: Phaser.GameObjects.Arc;
 
   private gachaCursor: number;
 
@@ -313,6 +316,34 @@ export class EggGachaUiHandler extends MessageUiHandler {
       this.eggGachaContainer.add(container);
     }
 
+    const rewardsBtnContainer = globalScene.add.container(2, 0);
+    const rewardsBtnBg = addWindow(0, 0, 92, 22).setOrigin(0);
+    const rewardsBtnIcon = globalScene.add
+      .sprite(4, 3, "items", getVoucherTypeIcon(VoucherType.GOLDEN))
+      .setOrigin(0)
+      .setScale(0.45);
+    const rewardsBtnLabel = addTextObject(21, 4, "领券补给", TextStyle.WINDOW).setOrigin(0);
+    const rewardsDot = globalScene.add.circle(85, 5, 2.5, 0xfbbf24).setVisible(false);
+    this.rewardsBadgeDot = rewardsDot;
+    const rewardsHit = globalScene.add
+      .rectangle(0, 0, 92, 22, 0x000000, 0)
+      .setOrigin(0)
+      .setInteractive({ useHandCursor: true });
+    rewardsHit.on("pointerover", () => rewardsBtnBg.setTint(0xfff1b8));
+    rewardsHit.on("pointerout", () => rewardsBtnBg.clearTint());
+    rewardsHit.on("pointerdown", () => {
+      if (this.transitioning || this.eggGachaSummaryContainer.visible) {
+        return;
+      }
+      audioManager.playSound("ui/select");
+      openVoucherRewardsModal(() => {
+        this.updateVoucherCounts();
+        this.refreshRewardsBadge();
+      });
+    });
+    rewardsBtnContainer.add([rewardsBtnBg, rewardsBtnIcon, rewardsBtnLabel, rewardsDot, rewardsHit]);
+    this.eggGachaContainer.add(rewardsBtnContainer);
+
     this.eggGachaOverlay = globalScene.add
       .rectangle(0, 0, bg.displayWidth, bg.displayHeight, 0x000000)
       .setOrigin(0)
@@ -356,6 +387,7 @@ export class EggGachaUiHandler extends MessageUiHandler {
     this.updateLegendaryGacha();
 
     this.updateVoucherCounts();
+    this.refreshRewardsBadge();
 
     ui.bringToTop(this.eggGachaContainer);
 
@@ -670,11 +702,21 @@ export class EggGachaUiHandler extends MessageUiHandler {
       0,
     );
     this.updateVoucherCounts();
+    this.refreshRewardsBadge();
   }
 
   updateVoucherCounts(): void {
     this.voucherCountLabels.forEach((label, type) => {
       label.setText(globalScene.gameData.voucherCounts[type].toString());
+    });
+  }
+
+  private refreshRewardsBadge(): void {
+    void rewardsApi.getStatus().then(status => {
+      if (!this.eggGachaContainer.visible) {
+        return;
+      }
+      this.rewardsBadgeDot?.setVisible(hasPendingVoucherRewards(status));
     });
   }
 

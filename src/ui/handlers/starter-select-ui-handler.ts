@@ -38,6 +38,7 @@ import { UiMode } from "#enums/ui-mode";
 import type { Variant } from "#sprites/variant";
 import { getVariantIcon, getVariantTint } from "#sprites/variant";
 import { achvs } from "#system/achv";
+import { MAX_DREAM_PARTNERS } from "#system/dream-partner";
 import { RibbonData } from "#system/ribbons/ribbon-data";
 import type { SettingsUpdateEventArgs } from "#types/event-bus-types";
 import type {
@@ -82,6 +83,7 @@ import {
   sortStarterSpecies,
 } from "#ui/starter-select-ui-utils";
 import { StarterSummary } from "#ui/starter-summary";
+import { openTeamPicker } from "#ui/team-picker";
 import { addTextObject, getTextColor } from "#ui/text";
 import { addWindow } from "#ui/ui-theme";
 import { checkStarterValidForChallenge } from "#utils/challenge-utils";
@@ -106,9 +108,10 @@ const STARTER_ICONS_CURSOR_Y_OFFSET = 1;
 const filterBarHeight = 17;
 const speciesContainerX = 109; // if team on the RIGHT: 109 / if on the LEFT: 143
 const teamWindowX = 285; // if team on the RIGHT: 285 / if on the LEFT: 109
-const teamWindowY = 38;
+const teamPickerY = 38;
+const teamWindowY = 56;
 const teamWindowWidth = 34;
-const teamWindowHeight = 107;
+const teamWindowHeight = 145 - teamWindowY;
 const randomSelectionWindowHeight = 20;
 
 /**
@@ -131,9 +134,8 @@ function calcStarterContainerPosition(index: number): { x: number; y: number } {
  * @returns the y position to use for the icon
  */
 function calcStarterIconY(index: number) {
-  const starterSpacing = teamWindowHeight / 7;
-  const firstStarterY = teamWindowY + starterSpacing / 2;
-  return Math.round(firstStarterY + starterSpacing * index);
+  const starterSpacing = (teamWindowHeight - 7) / PLAYER_PARTY_MAX_SIZE;
+  return Math.round(teamWindowY + 2 + starterSpacing * index);
 }
 
 /**
@@ -162,6 +164,7 @@ export class StarterSelectUiHandler extends MessageUiHandler {
   public cursorObj: Phaser.GameObjects.Image;
   private starterCursorObjs: Phaser.GameObjects.Image[];
   private pokerusCursorObjs: Phaser.GameObjects.Image[];
+  private dreamPartnerHighlights: Phaser.GameObjects.Rectangle[];
   private starterSelectScrollBar: ScrollBar;
   private scrollCursor: number;
   private filteredStarterIds: StarterSpeciesId[] = [];
@@ -183,6 +186,7 @@ export class StarterSelectUiHandler extends MessageUiHandler {
   private valueLimitLabel: Phaser.GameObjects.Text;
   private startCursorObj: Phaser.GameObjects.NineSlice;
   private randomCursorObj: Phaser.GameObjects.NineSlice;
+  private teamCursorObj: Phaser.GameObjects.NineSlice;
 
   private starterSummary: StarterSummary;
   private showIvsMode: boolean;
@@ -262,6 +266,11 @@ export class StarterSelectUiHandler extends MessageUiHandler {
     this.starterSelectScrollBar = new ScrollBar(161, 12, 5, 155, 9);
 
     starterBoxContainer.add(this.starterSelectScrollBar);
+
+    this.dreamPartnerHighlights = Array.from({ length: MAX_DREAM_PARTNERS }, () =>
+      globalScene.add.rectangle(0, 0, 16, 15, 0xffc438, 0.7).setOrigin(0).setVisible(false),
+    );
+    starterBoxContainer.add(this.dreamPartnerHighlights);
 
     this.pokerusCursorObjs = [];
     for (let i = 0; i < POKERUS_STARTER_COUNT; i++) {
@@ -542,6 +551,33 @@ export class StarterSelectUiHandler extends MessageUiHandler {
       .setVisible(false)
       .setOrigin(0);
 
+    const teamButton = addWindow(teamWindowX, teamPickerY, teamWindowWidth, teamWindowY - teamPickerY, true);
+    const teamLabel = addTextObject(teamWindowX + 17, teamPickerY + 9, "常用队伍", TextStyle.TOOLTIP_CONTENT)
+      .setOrigin(0.5)
+      .setColor("#ffd77c");
+    teamLabel.setScale(Math.min(teamLabel.scaleX, 25 / teamLabel.width));
+    this.teamCursorObj = globalScene.add
+      .nineslice(teamWindowX + 2, teamPickerY + 2, "select_cursor", undefined, 30, 14, 6, 6, 6, 6)
+      .setVisible(false)
+      .setOrigin(0);
+    const startButton = addWindow(teamWindowX, teamWindowY + teamWindowHeight, teamWindowWidth, teamWindowWidth, true);
+    const acceptsPointer = () =>
+      this.getUi().mode === UiMode.STARTER_SELECT
+      && !this.blockInput
+      && !this.tutorialActive
+      && !this.filterBar.openDropDown;
+    teamButton.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
+      if (acceptsPointer()) {
+        this.getUi().playSelect();
+        this.pickTeam();
+      }
+    });
+    startButton.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
+      if (acceptsPointer()) {
+        this.getUi().processInput(Button.SUBMIT);
+      }
+    });
+
     this.partyCursorObj = globalScene.add
       .image(289, 64, "select_gen_cursor")
       .setName("starter-icons-cursor")
@@ -562,19 +598,22 @@ export class StarterSelectUiHandler extends MessageUiHandler {
     partyColumn.add([
       addWindow(
         teamWindowX,
-        teamWindowY - randomSelectionWindowHeight,
+        teamPickerY - randomSelectionWindowHeight,
         teamWindowWidth,
         randomSelectionWindowHeight,
         true,
       ),
       addWindow(teamWindowX, teamWindowY, teamWindowWidth, teamWindowHeight),
-      addWindow(teamWindowX, teamWindowY + teamWindowHeight, teamWindowWidth, teamWindowWidth, true),
+      startButton,
       starterContainerWindow,
       this.valueLimitLabel,
       startLabel,
       this.startCursorObj,
       randomSelectLabel,
       this.randomCursorObj,
+      teamButton,
+      teamLabel,
+      this.teamCursorObj,
       this.partyCursorObj,
       ...this.partyIcons,
     ]);
@@ -1063,6 +1102,98 @@ export class StarterSelectUiHandler extends MessageUiHandler {
     return [success, error];
   }
 
+  /** Navigate between the starter grid and the saved teams button. */
+  private processTeamCursorInput(button: Button): boolean {
+    switch (button) {
+      case Button.ACTION:
+        this.pickTeam();
+        return true;
+      case Button.UP:
+        this.showRandomCursor();
+        break;
+      case Button.DOWN:
+        if (this.partyStarterIds.length > 0) {
+          this.partyIconsCursorIndex = 0;
+          this.movePartyIconsCursor(0);
+        } else {
+          this.filterBarCursor = this.filterBar.numFilters - 1;
+          this.setFilterMode(true);
+        }
+        break;
+      case Button.LEFT:
+      case Button.RIGHT: {
+        const remaining = this.filteredStarterIds.length - this.scrollCursor * COLUMNS;
+        if (!remaining) {
+          return false;
+        }
+        const row = remaining > COLUMNS ? COLUMNS : 0;
+        this.cursorObj.setVisible(true);
+        this.setCursor(button === Button.LEFT ? Math.min(remaining, row + COLUMNS) - 1 : row);
+        break;
+      }
+      default:
+        return false;
+    }
+    this.teamCursorObj.setVisible(false);
+    return true;
+  }
+
+  private pickTeam(): void {
+    openTeamPicker({ current: [...this.partyStarterIds], onPick: ids => this.applyTeam(ids) });
+  }
+
+  /** Check the whole roster before replacing any selections, using the active run's rules. */
+  private applyTeam(ids: number[]): string | undefined {
+    const starters = new Set<number>(speciesDataRegistry.getAllStarters());
+    if (ids.length === 0 || ids.length > PLAYER_PARTY_MAX_SIZE || new Set(ids).size !== ids.length) {
+      return "请选择 1 至 6 只不同的宝可梦";
+    }
+    if (!ids.every((id): id is StarterSpeciesId => starters.has(id))) {
+      return "这支队伍中有无法作为初始搭档的宝可梦";
+    }
+    for (const id of ids) {
+      if (!getStarterData(id).dexEntry.caughtAttr) {
+        return `${speciesDataRegistry.getSpecies(id).getName()}在当前模式中尚未解锁`;
+      }
+    }
+    const cost = getPartyValue(ids);
+    const limit = getRunValueLimit();
+    if (cost > limit) {
+      return `队伍需要 ${cost} 点，当前模式上限为 ${limit} 点`;
+    }
+    const allowed = (id: StarterSpeciesId, soft: boolean) =>
+      checkStarterValidForChallenge(id, this.getStarterDexAttrPropsFromPreferences(id), soft);
+    if (!ids.every(id => allowed(id, true)) || !ids.some(id => allowed(id, false))) {
+      return "这支队伍不符合当前挑战的出战条件";
+    }
+    this.replaceParty(ids);
+    return undefined;
+  }
+
+  /** Presets record the roster and order. Resolve current forms, moves, passives and IVs just as in manual selection. */
+  private replaceParty(ids: StarterSpeciesId[]): void {
+    this.partyStarters.length = 0;
+    this.partyStarterIds.length = 0;
+    for (const id of ids) {
+      const prefs = this.starterPreferences[id];
+      const { abilityIndex, natureIndex, teraType, formIndex } = getStarterDetailsFromPreferences(id, prefs);
+      const moveset = this.getPreferredMoveset(id, formIndex, getStarterMoves(id, formIndex));
+      this.addToParty(id, getDexAttrFromPreferences(id, prefs), abilityIndex, natureIndex, moveset, teraType, true);
+    }
+    for (const icon of this.partyIcons.slice(ids.length)) {
+      icon.setTexture("pokemon_icons_0").setFrame("unknown");
+    }
+    this.setFilterMode(false);
+    this.leaveGrid();
+    this.partyCursorObj.setVisible(false);
+    this.randomCursorObj.setVisible(false);
+    this.teamCursorObj.setVisible(false);
+    this.startCursorObj.setVisible(true);
+    this.updateScroll();
+    this.tryUpdateValue();
+    this.updateInstructions();
+  }
+
   /** Processes inputs while the cursor is on the random choice button. */
   private processRandomCursorInput(button: Button): [success: boolean, error: boolean] {
     let success = false;
@@ -1130,13 +1261,7 @@ export class StarterSelectUiHandler extends MessageUiHandler {
         break;
       case Button.DOWN:
         this.randomCursorObj.setVisible(false);
-        if (this.partyStarterIds.length > 0) {
-          this.partyIconsCursorIndex = 0;
-          this.movePartyIconsCursor(this.partyIconsCursorIndex);
-        } else {
-          this.filterBarCursor = this.filterBar.numFilters - 1;
-          this.setFilterMode(true);
-        }
+        this.teamCursorObj.setVisible(true);
         success = true;
         break;
       case Button.LEFT:
@@ -1397,9 +1522,10 @@ export class StarterSelectUiHandler extends MessageUiHandler {
         return this.processCycleButtonsInput(button);
       case Button.UP:
         if (this.partyIconsCursorIndex === 0) {
-          // Up from first Pokemon in the team > go to Random selection
+          // Up from the first party member goes to the saved teams button.
           this.partyCursorObj.setVisible(false);
-          this.showRandomCursor();
+          this.setNoStarter();
+          this.teamCursorObj.setVisible(true);
         } else {
           this.partyIconsCursorIndex--;
           this.movePartyIconsCursor(this.partyIconsCursorIndex);
@@ -1420,7 +1546,7 @@ export class StarterSelectUiHandler extends MessageUiHandler {
       case Button.LEFT:
         if (numberOfStarters > 0) {
           // LEFT from team > Go to closest filtered Pokemon
-          const closestRowIndex = this.partyIconsCursorIndex + 1;
+          const closestRowIndex = this.partyIconsCursorIndex + 2;
           this.partyCursorObj.setVisible(false);
           this.cursorObj.setVisible(true);
           this.setCursor(Math.min(closestRowIndex * 9 + 8, onScreenLastIndex));
@@ -1433,7 +1559,7 @@ export class StarterSelectUiHandler extends MessageUiHandler {
       case Button.RIGHT:
         if (numberOfStarters > 0) {
           // RIGHT from team > Go to closest filtered Pokemon
-          const closestRowIndex = this.partyIconsCursorIndex + 1;
+          const closestRowIndex = this.partyIconsCursorIndex + 2;
           this.partyCursorObj.setVisible(false);
           this.cursorObj.setVisible(true);
           this.setCursor(Math.min(closestRowIndex * 9, onScreenLastIndex - (onScreenLastIndex % 9)));
@@ -1518,6 +1644,9 @@ export class StarterSelectUiHandler extends MessageUiHandler {
           // from the first row of starters we go to the random selection
           this.leaveGrid();
           this.showRandomCursor();
+        } else if (onScreenCurrentRow === 1) {
+          this.leaveGrid();
+          this.teamCursorObj.setVisible(true);
         } else if (this.partyStarterIds.length === 0) {
           // no starter in team and not on first row > wrap around to the last column
           success = this.setCursor(this.cursor + Math.min(8, onScreenLastIndex - this.cursor));
@@ -1546,6 +1675,9 @@ export class StarterSelectUiHandler extends MessageUiHandler {
           // from the first row of starters we go to the random selection
           this.leaveGrid();
           this.showRandomCursor();
+        } else if (onScreenCurrentRow === 1) {
+          this.leaveGrid();
+          this.teamCursorObj.setVisible(true);
         } else if (this.partyStarterIds.length === 0) {
           // no selected starter in team > wrap around to the first column
           success = this.setCursor(this.cursor - Math.min(8, this.cursor % 9));
@@ -1842,6 +1974,9 @@ export class StarterSelectUiHandler extends MessageUiHandler {
         handler: () => {
           starterData.passiveAttr ^= PassiveAttr.ENABLED;
           persistentStarterData.passiveAttr ^= PassiveAttr.ENABLED;
+          if (isDupe) {
+            this.partyStarters[removeIndex].passive = !!(starterData.passiveAttr & PassiveAttr.ENABLED);
+          }
           ui.setMode(UiMode.STARTER_SELECT);
           this.setStarterDetails(this.lastStarterId);
           return true;
@@ -2140,6 +2275,8 @@ export class StarterSelectUiHandler extends MessageUiHandler {
       if (!this.filterMode) {
         this.startCursorObj.setVisible(false);
         this.partyCursorObj.setVisible(false);
+        this.randomCursorObj.setVisible(false);
+        this.teamCursorObj.setVisible(false);
         this.filterBarCursor = 0;
         this.setFilterMode(true);
         this.filterBar.toggleDropDown(this.filterBarCursor);
@@ -2150,6 +2287,8 @@ export class StarterSelectUiHandler extends MessageUiHandler {
       [success, error] = this.processStartCursorInput(button);
     } else if (this.randomCursorObj.visible) {
       [success, error] = this.processRandomCursorInput(button);
+    } else if (this.teamCursorObj.visible) {
+      success = this.processTeamCursorInput(button);
     } else if (button === Button.ACTION) {
       const { dexEntry } = getStarterData(this.lastStarterId);
       if (!dexEntry?.caughtAttr) {
@@ -2209,6 +2348,7 @@ export class StarterSelectUiHandler extends MessageUiHandler {
     nature: Nature,
     moveset: StarterMoveset,
     teraType: PokemonType,
+    silent = false,
   ): void {
     const species = speciesDataRegistry.getSpecies(starterId);
     const props = globalScene.gameData.getDexAttrProps(dexAttr);
@@ -2247,8 +2387,10 @@ export class StarterSelectUiHandler extends MessageUiHandler {
 
     this.partyStarters.push(starter);
     this.partyStarterIds.push(starterId);
-    speciesDataRegistry.getPokemonSpeciesForm(species.speciesId, props.formIndex).cry();
-    this.updateInstructions();
+    if (!silent) {
+      speciesDataRegistry.getPokemonSpeciesForm(species.speciesId, props.formIndex).cry();
+      this.updateInstructions();
+    }
   }
 
   private updatePartyIcon(starterId: StarterSpeciesId, index: number): void {
@@ -2546,6 +2688,8 @@ export class StarterSelectUiHandler extends MessageUiHandler {
 
     this.pokerusCursorObjs.forEach(cursor => cursor.setVisible(false));
     this.starterCursorObjs.forEach(cursor => cursor.setVisible(false));
+    this.dreamPartnerHighlights.forEach(highlight => highlight.setVisible(false));
+    const { dreamPartnerIds } = globalScene.gameData;
 
     let pokerusCursorIndex = 0;
     this.starterContainers.forEach((container, i) => {
@@ -2558,6 +2702,13 @@ export class StarterSelectUiHandler extends MessageUiHandler {
       container.setVisible(true);
 
       const starterId = this.filteredStarterIds[offset_i];
+      const partnerIndex = dreamPartnerIds.indexOf(starterId);
+      if (partnerIndex >= 0) {
+        const highlight = this.dreamPartnerHighlights[partnerIndex];
+        highlight.x = container.x;
+        highlight.y = container.y + 2;
+        highlight.setVisible(true);
+      }
       const species = speciesDataRegistry.getSpecies(starterId);
       const { dexEntry, starterDataEntry } = getStarterData(starterId);
       const { female, formIndex, shiny, variant } = this.getStarterDexAttrPropsFromPreferences(starterId);
@@ -2924,48 +3075,22 @@ export class StarterSelectUiHandler extends MessageUiHandler {
    * @param formIndex - the form index of the current starter.
    */
   private populateStarterMoveset(starterId: StarterSpeciesId, formIndex = 0): void {
-    const { starterDataEntry } = getStarterData(starterId);
-
-    this.starterMoveset = null;
     const starterMoves = getStarterMoves(starterId, formIndex);
-
-    const speciesMoveData = starterDataEntry.moveset;
-    const moveData: StarterMoveset | null = speciesMoveData
-      ? Array.isArray(speciesMoveData)
-        ? speciesMoveData
-        : speciesMoveData[formIndex]
-      : null;
-    const availableStarterMoves = starterMoves.concat(
-      Object.hasOwn(speciesEggMoves, starterId)
-        ? speciesEggMoves[starterId].filter((_: any, em: number) => starterDataEntry.eggMoves & (1 << em))
-        : [],
-    );
-    this.starterMoveset = (moveData || (starterMoves.slice(0, 4) as StarterMoveset)).filter(m =>
-      availableStarterMoves.find(sm => sm === m),
-    ) as StarterMoveset;
-    // Consolidate move data if it contains an incompatible move
-    if (this.starterMoveset.length < 4 && this.starterMoveset.length < availableStarterMoves.length) {
-      this.starterMoveset.push(
-        ...availableStarterMoves
-          .filter(sm => this.starterMoveset?.indexOf(sm) === -1)
-          .slice(0, 4 - this.starterMoveset.length),
-      );
-    }
-
-    // Remove duplicate moves
-    this.starterMoveset = this.starterMoveset.filter(
-      (move, i) => this.starterMoveset?.indexOf(move) === i,
-    ) as StarterMoveset;
-
-    if (!this.starterMoveset) {
-      this.starterMoveset = starterMoves.slice(0, 4) as StarterMoveset;
-    }
+    this.starterMoveset = this.getPreferredMoveset(starterId, formIndex, starterMoves);
     this.starterSummary.updateMoveset(this.starterMoveset, starterMoves.length);
     if (Object.hasOwn(speciesEggMoves, starterId)) {
-      this.starterSummary.updateEggMoves(starterDataEntry.eggMoves);
+      this.starterSummary.updateEggMoves(getStarterData(starterId).starterDataEntry.eggMoves);
     } else {
       this.starterSummary.hideEggMoves();
     }
+  }
+
+  /** Keep compatible saved choices, then fill open slots from the current form's move pool. */
+  private getPreferredMoveset(starterId: StarterSpeciesId, formIndex: number, available: MoveId[]): StarterMoveset {
+    const { moveset } = getStarterData(starterId).starterDataEntry;
+    const saved = Array.isArray(moveset) ? moveset : moveset?.[formIndex];
+    const selected = saved?.filter(move => available.includes(move)) ?? [];
+    return [...new Set([...selected, ...available])].slice(0, 4) as StarterMoveset;
   }
 
   /**
@@ -3290,6 +3415,7 @@ export class StarterSelectUiHandler extends MessageUiHandler {
     this.oldCursor = -1;
     this.instructionsContainer.hideInstructions();
     this.randomCursorObj.setVisible(false);
+    this.teamCursorObj.setVisible(false);
 
     this.starterSummary.clear();
 

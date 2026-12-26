@@ -198,7 +198,7 @@ export class TitlePhase extends Phase {
     );
     if (!bypassLogin && loggedInUser?.supportsDuo) {
       options.splice(lastSessionSlot > NO_SAVE_SLOT ? 2 : 1, 0, {
-        label: "双人闯关",
+        label: loggedInUser.supportsDuel ? "双人联机" : "双人闯关",
         keepOpen: true,
         handler: () => {
           import("#ui/duo/duo")
@@ -206,6 +206,22 @@ export class TitlePhase extends Phase {
             .catch(() => {
               ui.playError();
               ui.showText("联机组件加载失败，请刷新后重试。");
+            });
+          return true;
+        },
+      });
+    }
+    if (bypassLogin || loggedInUser?.supportsDreamPartner) {
+      const zh = i18next.language.startsWith("zh");
+      options.splice(lastSessionSlot > NO_SAVE_SLOT ? 2 : 1, 0, {
+        label: zh ? "梦定宝可梦" : "Dream Partner",
+        keepOpen: true,
+        handler: () => {
+          import("#ui/dream-partner")
+            .then(({ openDreamPartner }) => openDreamPartner())
+            .catch(() => {
+              ui.playError();
+              ui.showText(zh ? "梦境加载失败，请刷新后重试。" : "Could not load the dream. Please refresh.");
             });
           return true;
         },

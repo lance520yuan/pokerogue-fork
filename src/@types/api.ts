@@ -7,6 +7,8 @@ export interface UserInfo {
   googleId: string;
   hasAdminRole: boolean;
   supportsDuo?: boolean;
+  supportsDuel?: boolean;
+  supportsDreamPartner?: boolean;
 }
 
 export interface TitleStatsResponse {

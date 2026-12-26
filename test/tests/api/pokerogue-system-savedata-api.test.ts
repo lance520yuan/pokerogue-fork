@@ -30,6 +30,43 @@ describe("Pokerogue System Savedata API", () => {
     vi.spyOn(console, "warn");
   });
 
+  describe("Dream partner", () => {
+    it("requests a preview in the correct slot without claiming it", async () => {
+      let payload: unknown;
+      server.use(
+        http.post(`${apiBase}/dream/preview`, async ({ request }) => {
+          payload = await request.json();
+          return HttpResponse.json({ dreamPartnerId: 133 });
+        }),
+      );
+      expect(await systemSavedataApi.previewDreamPartner([0, 0, 2], 1, "test-session")).toBe(133);
+      expect(payload).toEqual({ answers: [0, 0, 2], slot: 1, clientSessionId: "test-session" });
+    });
+
+    it("confirms the displayed species in its original slot", async () => {
+      let payload: unknown;
+      server.use(
+        http.post(`${apiBase}/dream/confirm`, async ({ request }) => {
+          payload = await request.json();
+          return HttpResponse.json({ dreamPartnerId: 147 });
+        }),
+      );
+      expect(await systemSavedataApi.confirmDreamPartner(147, 2, "test-session")).toBe(147);
+      expect(payload).toEqual({ dreamPartnerId: 147, slot: 2, clientSessionId: "test-session" });
+      server.use(http.post(`${apiBase}/dream/confirm`, () => HttpResponse.json({ error: "expired" }, { status: 409 })));
+      await expect(systemSavedataApi.confirmDreamPartner(147, 2, "test-session")).rejects.toThrow("expired");
+    });
+
+    it("distinguishes a missing first save from an out-of-date session", async () => {
+      const conflict = (error: string) =>
+        http.post(`${apiBase}/dream/preview`, () => HttpResponse.json({ error }, { status: 409 }));
+      server.use(conflict("save does not exist"));
+      expect(await systemSavedataApi.previewDreamPartner([0, 0, 2], 1, "new")).toBeNull();
+      server.use(conflict("session out of date"));
+      await expect(systemSavedataApi.previewDreamPartner([0, 0, 2], 1, "old")).rejects.toThrow("session out of date");
+    });
+  });
+
   describe("Get", () => {
     const params: GetSystemSavedataRequest = {
       clientSessionId: "test-session-id",

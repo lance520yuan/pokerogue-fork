@@ -1,5 +1,8 @@
 import type { DuoAction, DuoBattle, DuoRequest, DuoRoom, Fighter } from "#api/duo-api";
-import { getCachedUrl } from "#utils/fetch-utils";
+import { loggedInUser } from "#app/account";
+import { openTeamPicker } from "#ui/team-picker";
+import { DuelView } from "./duel-view";
+import { backdrop, button, el } from "./elements";
 import { DuoSprites } from "./sprites";
 
 const starters = [
@@ -12,30 +15,6 @@ const starters = [
 ] as const;
 const arenas = ["plains", "cave", "seabed", "mountain", "end"];
 
-function el<T extends keyof HTMLElementTagNameMap>(tag: T, style: string, ...children: (string | Node)[]) {
-  const node = document.createElement(tag);
-  node.className = style;
-  node.append(...children);
-  return node;
-}
-
-function button(style: string, click: () => void | Promise<void>, ...children: (string | Node)[]): HTMLButtonElement {
-  const node = el("button", style, ...children);
-  node.type = "button";
-  node.onclick = click;
-  return node;
-}
-
-function backdrop(name: string): string {
-  // A CSS variable may resolve relative to the bundled stylesheet in assets/.
-  const url = new URL(getCachedUrl(`images/arenas/${name}_bg.png`), document.baseURI);
-  return `url("${url.href}")`;
-}
-
-function isOver(battle: DuoBattle): boolean {
-  return battle.phase === "won" || battle.phase === "lost";
-}
-
 export class DuoView {
   private readonly dialog: HTMLDialogElement;
   private readonly send: (request: DuoRequest) => void;
@@ -46,11 +25,14 @@ export class DuoView {
   private readonly prompt = el("div", "popup");
   private target = 0;
   private starter = 0;
+  private readonly duel: DuelView;
+  private versus = false;
 
   constructor(dialog: HTMLDialogElement, send: (request: DuoRequest) => void, close: () => void) {
     this.dialog = dialog;
     this.send = send;
     this.close = close;
+    this.duel = new DuelView(this.sprites, send, (title, lines) => this.popup(title, lines));
     this.alert.setAttribute("role", "status");
     this.dialog.style.setProperty("--sky", backdrop("space"));
     this.dialog.append(this.board, this.alert, this.prompt);
@@ -58,6 +40,7 @@ export class DuoView {
   }
 
   public destroy(): void {
+    this.duel.detach();
     this.sprites.destroy();
   }
 
@@ -93,28 +76,36 @@ export class DuoView {
   }
 
   public render(room: DuoRoom | null, previous?: DuoRoom | null): void {
+    this.duel.detach();
     const battle = room?.battle;
     const last = previous?.battle;
+    if (room) {
+      this.versus = room.mode === "duel";
+    }
     if (room?.code !== previous?.code) {
       this.starter = 0;
+      this.duel.reset();
     }
     if (!room || battle?.phase !== last?.phase) {
       this.prompt.replaceChildren();
       this.board.inert = false;
     }
     this.board.dataset.phase = battle?.phase ?? (room ? "lobby" : "entry");
-    if (battle?.wave !== last?.wave || !room) {
+    this.board.dataset.mode = this.versus ? "duel" : "coop";
+    if (battle?.phase !== last?.phase || !room) {
       this.sprites.clear();
     }
     this.board.replaceChildren(this.header(room));
     if (!room) {
       this.entry();
-    } else if (!battle) {
+    } else if (!room.battle) {
       this.lobby(room);
-    } else if (battle.phase === "battle") {
-      this.fight(room, battle, last);
+    } else if (room.mode === "duel") {
+      this.board.append(this.duel.battle(room, room.battle, previous?.mode === "duel" ? previous.battle : null));
+    } else if (room.battle.phase === "battle") {
+      this.fight(room, room.battle, previous?.mode === "duel" ? null : previous?.battle);
     } else {
-      this.intermission(room, battle);
+      this.intermission(room, room.battle);
     }
   }
 
@@ -136,30 +127,51 @@ export class DuoView {
   }
 
   private header(room: DuoRoom | null) {
-    const header = el("header", "mast", el("strong", "brand", "双人闯关"));
-    const battle = room?.battle;
-    if (battle) {
-      header.append(el("span", "progress", `${battle.wave} / 5　${battle.waveName}`));
+    const header = el("header", "mast", el("strong", "brand", this.versus ? "双人对战" : "双人闯关"));
+    if (!room && loggedInUser?.supportsDuel) {
+      const toggle = (versus: boolean) => {
+        this.versus = versus;
+        this.notice("");
+        this.render(null);
+      };
+      const tabs = el("div", "mode-tabs");
+      for (const [versus, label] of [
+        [false, "双人闯关"],
+        [true, "双人对战"],
+      ] as const) {
+        const tab = button(versus ? "tab-duel" : "tab-coop", () => toggle(versus), label);
+        tab.setAttribute("aria-pressed", String(versus === this.versus));
+        tabs.append(tab);
+      }
+      header.replaceChildren(
+        tabs,
+        button("soft manage", () => openTeamPicker({ current: [], duel: true }), "常用队伍"),
+      );
     }
     if (room) {
-      const leave = () => this.send({ type: "leave", code: room.code });
-      if (!battle || !isOver(battle)) {
-        header.append(
-          button(
-            "plain",
-            () =>
-              this.popup(
-                "结束本次挑战？",
-                ["退出会解散双方的房间。选择暂离可保留进度，24 小时内从主菜单回来继续。"],
-                button("hot", leave, "确认解散"),
-              ),
-            "解散",
-          ),
-        );
+      if (room.mode === "duel") {
+        header.append(el("span", "progress", room.public ? "公开房间" : "私人房间"));
+      } else if (room.battle) {
+        header.append(el("span", "progress", `${room.battle.wave} / 5　${room.battle.waveName}`));
+      }
+      if (!room.battle || ["battle", "reward"].includes(room.battle.phase)) {
+        header.append(this.leaveButton(room));
       }
     }
-    header.append(button("soft", this.close, room ? "暂离" : "主菜单"));
+    header.append(button("soft close", this.close, room ? "暂离" : "主菜单"));
     return header;
+  }
+
+  private leaveButton(room: DuoRoom): HTMLButtonElement {
+    const forfeit = room.mode === "duel" && !!room.battle;
+    const label = forfeit ? "认输" : "解散";
+    const text = forfeit ? "认输后对方立即获胜。" : "解散后双方都将离开此房间。";
+    const confirm = button("hot", () => this.send({ type: "leave", code: room.code }), "确认" + label);
+    return button(
+      "plain",
+      () => this.popup(label + "？", [text, "暂离可保留进度，24 小时内可从主菜单继续。"], confirm),
+      label,
+    );
   }
 
   private entry(): void {
@@ -183,6 +195,19 @@ export class DuoView {
         join();
       }
     };
+    const joinRow = el("div", "join", code, button("gold", join, "加入"));
+    if (this.versus) {
+      const intro = el(
+        "div",
+        "banner",
+        el("div", "rally", this.sprites.add(6), el("b", "plus", "VS"), this.sprites.add(9)),
+        el("h1", "", "好友对战"),
+        el("p", "", "自由组队 · 抽选道具 · 轮换出战"),
+        joinRow,
+      );
+      this.board.append(el("div", "entry duel-entry", intro, this.duel.directory()));
+      return;
+    }
     const create = button("hot create", () => this.send({ type: "create" }), "创建房间");
     const banner = el(
       "div",
@@ -196,7 +221,7 @@ export class DuoView {
       "connect",
       create,
       el("div", "divider", "或加入好友"),
-      el("div", "join", code, button("gold", join, "加入")),
+      joinRow,
       el("p", "note", "各选一只搭档，双方出招后结算。", el("br", ""), "进度独立保存，24 小时未操作后过期。"),
     );
     this.board.append(el("div", "entry", banner, connect));
@@ -218,6 +243,19 @@ export class DuoView {
       "复制",
     );
     const invite = el("div", "room-code", "邀请码", el("strong", "code", room.code), copy);
+    if (room.mode === "duel") {
+      const players = room.players.map((player, seat) =>
+        el(
+          "div",
+          "person",
+          el("b", "", seat === room.seat ? "我" : "对手"),
+          el("span", "", player?.username ?? "等待加入"),
+          el("small", "", player?.ready ? "已就绪" : ""),
+        ),
+      );
+      this.board.append(this.duel.lobby(room, el("div", "lineup", invite, ...players)));
+      return;
+    }
     const people = room.players.map((player, seat) =>
       el(
         "div",
@@ -359,7 +397,7 @@ export class DuoView {
   }
 
   private intermission(room: DuoRoom, battle: DuoBattle): void {
-    const ended = isOver(battle);
+    const ended = battle.phase === "won" || battle.phase === "lost";
     const result = battle.phase === "won" ? "五关全胜！" : "挑战结束";
     const title = ended ? result : `第 ${battle.wave} 关通过`;
     const strip = el(

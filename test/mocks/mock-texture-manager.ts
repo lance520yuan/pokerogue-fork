@@ -32,6 +32,7 @@ export class MockTextureManager {
       tileSprite: this.sprite.bind(this),
       existing: this.existing.bind(this),
       rectangle: this.rectangle.bind(this),
+      circle: (x, y, radius, fillColor) => this.rectangle(x, y, radius * 2, radius * 2, fillColor),
       nineslice: this.nineslice.bind(this),
       image: this.image.bind(this),
       polygon: this.polygon.bind(this),

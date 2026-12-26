@@ -48,3 +48,6 @@ coverage
 # Script outputs
 *.csv
 game-data-output/*
+
+# Python bytecode from the self-hosted server and asset scripts
+__pycache__/

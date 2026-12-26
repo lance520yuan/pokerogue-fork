@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PokéRogue 管理后台</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-2: #f1f4f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --ok: #059669;
+      --ok-bg: #ecfdf5;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .hidden { display: none !important; }
+
+    /* Login view */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    .login-card h1 { margin: 0 0 6px; font-size: 20px; }
+    .login-card p { margin: 0 0 20px; color: var(--muted); font-size: 13px; }
+
+    /* Top bar */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 600; }
+    .brand .pill {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px 24px 48px; }
+
+    /* KPI row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 22px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+    .card-hd {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-hd h2 { margin: 0; font-size: 15px; font-weight: 600; }
+    .card-bd { padding: 16px 18px; }
+
+    /* Controls */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="password"], input[type="search"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 14px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    input:focus { outline: 2px solid rgba(79, 70, 229, 0.25); border-color: var(--accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--surface-2); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-danger { color: var(--danger); border-color: #fecaca; background: var(--danger-bg); }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-sm { padding: 4px 8px; font-size: 12px; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .badge-admin { background: #eef2ff; color: var(--accent); }
+    .badge-muted { background: var(--surface-2); color: var(--muted); }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    th { background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 12px; }
+    tr:last-child td { border-bottom: none; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+
+    .settings-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .create-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      gap: 10px;
+      align-items: end;
+    }
+    @media (max-width: 720px) {
+      .create-row { grid-template-columns: 1fr; }
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 13px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+      z-index: 100;
+    }
+    .toast.err { background: var(--danger); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal {
+      width: 100%;
+      max-width: 720px;
+      max-height: 85vh;
+      overflow: auto;
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
+    }
+    .modal-hd {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-bd { padding: 16px 18px; }
+    pre {
+      margin: 0;
+      padding: 12px;
+      background: var(--surface-2);
+      border-radius: 8px;
+      overflow: auto;
+      max-height: 360px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .slot-list { display: grid; gap: 8px; margin-bottom: 14px; }
+    .slot-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      gap: 10px;
+    }
+
+    /* Pokemon configurator modal */
+    .poke-modal { max-width: 980px; }
+    .poke-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      min-height: 520px;
+      max-height: 75vh;
+    }
+    @media (max-width: 780px) {
+      .poke-grid { grid-template-columns: 1fr; max-height: none; }
+    }
+    .poke-left {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .poke-search-box {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      gap: 8px;
+    }
+    .poke-filter-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .poke-list { overflow-y: auto; flex: 1; }
+    .poke-item {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .poke-item:hover { background: var(--surface-2); }
+    .poke-item.active { background: #eef2ff; border-left: 3px solid var(--accent); padding-left: 9px; }
+    .poke-right { padding: 16px 18px; overflow-y: auto; }
+    .poke-sec {
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 12px;
+      background: #fafbfd;
+    }
+    .poke-sec-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .iv-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 640px) {
+      .iv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    .iv-grid label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .iv-grid input, select, input[type="number"] {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .chk-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .chk-row label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; }
+    .form-2col { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  </style>
+</head>
+<body>
+  <!-- Login View -->
+  <div id="login-view" class="login-wrap">
+    <form id="login-form" class="login-card">
+      <h1>PokéRogue 管理后台</h1>
+      <p>仅限管理员账号登录。该账号也可直接在 <a href="/">游戏首页</a> 游玩。</p>
+      <div class="field">
+        <label for="login-user">管理员用户名</label>
+        <input id="login-user" type="text" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label for="login-pass">密码</label>
+        <input id="login-pass" type="password" autocomplete="current-password" required />
+      </div>
+      <div id="login-error" style="color:var(--danger);font-size:13px;margin-bottom:10px;" class="hidden"></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">登录管理后台</button>
+    </form>
+  </div>
+
+  <!-- Dashboard View -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <h1>PokéRogue 管理后台</h1>
+        <span class="pill" id="admin-who">-</span>
+        <span class="pill" id="reg-pill">-</span>
+      </div>
+      <div class="top-actions">
+        <a class="btn" href="/" target="_blank" rel="noopener">打开游戏</a>
+        <a class="btn" href="/admin/api/backup">下载数据库备份</a>
+        <button type="button" class="btn" id="btn-refresh">刷新</button>
+        <button type="button" class="btn" id="btn-logout">退出登录</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="kpi-grid">
+        <div class="kpi"><div class="label">注册账号</div><div class="val" id="k-users">-</div></div>
+        <div class="kpi"><div class="label">管理员</div><div class="val" id="k-admins">-</div></div>
+        <div class="kpi"><div class="label">有效登录会话</div><div class="val" id="k-sessions">-</div></div>
+        <div class="kpi"><div class="label">系统云存档</div><div class="val" id="k-syssaves">-</div></div>
+        <div class="kpi"><div class="label">对局槽位存档</div><div class="val" id="k-slots">-</div></div>
+        <div class="kpi"><div class="label">数据库体积</div><div class="val" id="k-dbsize">-</div></div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd"><h2>注册与快速建号</h2></div>
+        <div class="card-bd">
+          <div class="settings-bar" style="margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+            <div>
+              <strong>公开注册开关</strong>
+              <div style="color:var(--muted);font-size:12px;">关闭后游戏首页无法自助注册，只能由管理员在此页面手动创建账号。</div>
+            </div>
+            <button type="button" id="btn-toggle-reg" class="btn">切换</button>
+          </div>
+
+          <form id="create-user-form" class="create-row">
+            <div>
+              <label for="new-user" style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">用户名（2-32位字母/数字/下划线）</label>
+              <input id="new-user" type="text" placeholder="例如 trainer01" required />
+            </div>
+            <div>
+              <label for="new-pass" style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">初始密码（至少 6 位）</label>
+              <input id="new-pass" type="password" placeholder="至少 6 位" required />
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;padding-bottom:8px;font-size:13px;cursor:pointer;">
+              <input id="new-admin" type="checkbox" /> 设为管理员
+            </label>
+            <button type="submit" class="btn btn-primary">创建账号</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd">
+          <h2>账号与云存档</h2>
+          <input id="search-input" type="search" placeholder="按用户名筛选..." style="width:220px;" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>用户名</th>
+                <th>角色</th>
+                <th>会话</th>
+                <th>系统存档</th>
+                <th>对局槽位</th>
+                <th>最近登录 (UTC)</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Save Inspector Modal -->
+  <div id="save-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-hd">
+        <strong id="modal-title">存档详情</strong>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-sm btn-primary" id="btn-export-json">导出 JSON</button>
+          <button type="button" class="btn btn-sm" id="btn-close-modal">关闭</button>
+        </div>
+      </div>
+      <div class="modal-bd">
+        <div id="modal-slots" class="slot-list"></div>
+        <pre id="modal-json"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pokemon Configurator Modal -->
+  <div id="poke-modal" class="modal-backdrop hidden">
+    <div class="modal poke-modal">
+      <div class="modal-hd">
+        <strong id="poke-modal-title">精灵配置</strong>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-sm" id="btn-unlock-all-poke">一键全图鉴全解锁</button>
+          <button type="button" class="btn btn-sm" id="btn-close-poke">关闭</button>
+        </div>
+      </div>
+      <div class="poke-grid">
+        <div class="poke-left">
+          <div class="poke-search-box">
+            <input id="poke-search" type="search" placeholder="搜中文名 / 英文名 / 图鉴号 (如 烈空坐 / 384)" />
+            <div class="poke-filter-row">
+              <button type="button" class="btn btn-sm btn-primary" data-pfilter="starters">初始精灵</button>
+              <button type="button" class="btn btn-sm" data-pfilter="all">全图鉴</button>
+              <button type="button" class="btn btn-sm" data-pfilter="unlocked">已解锁</button>
+              <button type="button" class="btn btn-sm" data-pfilter="locked">未解锁</button>
+            </div>
+          </div>
+          <div id="poke-list" class="poke-list"></div>
+        </div>
+        <div id="poke-editor" class="poke-right">
+          <div style="color:var(--muted);padding:32px 12px;text-align:center;">在左侧选择一只宝可梦开始配置。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const CSRF = { "X-Requested-With": "pokerogue-admin" };
+    const state = { overview: null, currentSaves: null };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, isErr = false) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.className = "toast" + (isErr ? " err" : "");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+
+    function fmtBytes(n) {
+      if (n < 1024) { return n + " B"; }
+      if (n < 1024 * 1024) { return (n / 1024).toFixed(1) + " KB"; }
+      return (n / (1024 * 1024)).toFixed(2) + " MB";
+    }
+
+    function fmtEpoch(ts) {
+      if (!ts) { return "-"; }
+      return new Date(ts * 1000).toISOString().replace("T", " ").slice(0, 19);
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    async function api(method, path, body) {
+      const opts = { method, headers: { ...CSRF }, credentials: "same-origin" };
+      if (body !== undefined) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
+      }
+      const res = await fetch(path, opts);
+      let data = null;
+      const text = await res.text();
+      try { data = JSON.parse(text); } catch { data = { raw: text }; }
+      if (!res.ok) {
+        const err = new Error((data && data.error) || text || ("HTTP " + res.status));
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function renderUsers() {
+      const ov = state.overview;
+      if (!ov) { return; }
+      const q = $("search-input").value.trim().toLowerCase();
+      const rows = ov.users.filter((u) => !q || u.username.toLowerCase().includes(q));
+      const tbody = $("users-tbody");
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">暂无匹配账号</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((u) => {
+        const roleBadge = u.hasAdminRole
+          ? '<span class="badge badge-admin">超管</span>' + (u.isSelf ? ' <span class="badge badge-muted">当前</span>' : "")
+          : '<span class="badge badge-muted">玩家</span>';
+        const sysCell = u.hasSystemSave
+          ? `<span class="badge badge-ok">已存</span> <span class="mono">${fmtBytes(u.systemSizeBytes)}</span>`
+          : '<span class="badge badge-muted">无</span>';
+        const slotsCell = u.slots.length > 0
+          ? u.slots.map((s) => `<span class="badge badge-muted">#${s.slot + 1} W${s.waveIndex ?? "?"}</span>`).join(" ")
+          : '<span style="color:var(--muted)">-</span>';
+        return `
+          <tr>
+            <td class="mono">${u.id}</td>
+            <td><strong>${esc(u.username)}</strong></td>
+            <td>${roleBadge}</td>
+            <td class="mono">${u.activeSessions}</td>
+            <td>${sysCell}</td>
+            <td>${slotsCell}</td>
+            <td class="mono">${esc(u.lastLoggedInAt.replace("T", " ").replace("Z", ""))}</td>
+            <td class="actions">
+              <button type="button" class="btn btn-sm btn-primary" data-act="pokemon" data-user="${esc(u.username)}">配精灵</button>
+              <button type="button" class="btn btn-sm" data-act="saves" data-user="${esc(u.username)}">存档</button>
+              <button type="button" class="btn btn-sm" data-act="grantvouchers" data-user="${esc(u.username)}">发券</button>
+              <button type="button" class="btn btn-sm" data-act="resetpw" data-user="${esc(u.username)}">改密</button>
+              <button type="button" class="btn btn-sm" data-act="kick" data-user="${esc(u.username)}">踢线</button>
+              <button type="button" class="btn btn-sm" data-act="admin" data-user="${esc(u.username)}" data-val="${u.hasAdminRole ? 0 : 1}" ${u.isSelf ? "disabled" : ""}>${u.hasAdminRole ? "取消超管" : "设为超管"}</button>
+              <button type="button" class="btn btn-sm btn-danger" data-act="delete" data-user="${esc(u.username)}" ${u.isSelf ? "disabled" : ""}>删除</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function loadOverview() {
+      try {
+        const ov = await api("GET", "/admin/api/overview");
+        state.overview = ov;
+        $("login-view").classList.add("hidden");
+        $("app-view").classList.remove("hidden");
+        $("admin-who").textContent = "管理员: " + ov.adminUsername;
+        const regOn = ov.stats.registrationEnabled;
+        $("reg-pill").textContent = regOn ? "公开注册: 开启" : "公开注册: 关闭";
+        $("reg-pill").style.background = regOn ? "var(--ok-bg)" : "var(--warn-bg)";
+        $("reg-pill").style.color = regOn ? "var(--ok)" : "var(--warn)";
+        $("btn-toggle-reg").textContent = regOn ? "关闭公开注册" : "开启公开注册";
+
+        $("k-users").textContent = ov.stats.totalUsers;
+        $("k-admins").textContent = ov.stats.adminUsers;
+        $("k-sessions").textContent = ov.stats.activeSessions;
+        $("k-syssaves").textContent = ov.stats.systemSaves;
+        $("k-slots").textContent = ov.stats.sessionSaves;
+        $("k-dbsize").textContent = fmtBytes(ov.stats.dbSizeBytes);
+        renderUsers();
+      } catch (err) {
+        if (err.status === 401 || err.status === 403) {
+          $("app-view").classList.add("hidden");
+          $("login-view").classList.remove("hidden");
+          return;
+        }
+        showToast("加载失败: " + err.message, true);
+      }
+    }
+
+    $("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("login-error").classList.add("hidden");
+      try {
+        await api("POST", "/admin/api/login", {
+          username: $("login-user").value.trim(),
+          password: $("login-pass").value,
+        });
+        $("login-pass").value = "";
+        await loadOverview();
+      } catch (err) {
+        $("login-error").textContent = err.message;
+        $("login-error").classList.remove("hidden");
+      }
+    });
+
+    $("btn-logout").addEventListener("click", async () => {
+      try { await api("POST", "/admin/api/logout", {}); } catch {}
+      state.overview = null;
+      $("app-view").classList.add("hidden");
+      $("login-view").classList.remove("hidden");
+    });
+
+    $("btn-refresh").addEventListener("click", () => loadOverview().then(() => showToast("已刷新")));
+    $("search-input").addEventListener("input", renderUsers);
+
+    $("btn-toggle-reg").addEventListener("click", async () => {
+      if (!state.overview) { return; }
+      const next = !state.overview.stats.registrationEnabled;
+      try {
+        await api("POST", "/admin/api/settings", { registrationEnabled: next });
+        showToast(next ? "已开启公开注册" : "已关闭公开注册");
+        await loadOverview();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("create-user-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("POST", "/admin/api/users", {
+          username: $("new-user").value.trim(),
+          password: $("new-pass").value,
+          hasAdminRole: $("new-admin").checked,
+        });
+        $("new-user").value = "";
+        $("new-pass").value = "";
+        $("new-admin").checked = false;
+        showToast("账号创建成功");
+        await loadOverview();
+      } catch (err) {
+        showToast("创建失败: " + err.message, true);
+      }
+    });
+
+    $("users-tbody").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn) { return; }
+      const act = btn.dataset.act;
+      const username = btn.dataset.user;
+      try {
+        if (act === "pokemon") {
+          await openPokemonModal(username);
+        } else if (act === "saves") {
+          await openSavesModal(username);
+        } else if (act === "grantvouchers") {
+          const typeStr = prompt(`给 ${username} 发放哪种扭蛋券？\n0 = 普通(1抽)\n1 = 高级Plus(5抽)\n2 = 特级Premium(10抽)\n3 = 黄金Golden(25抽)`, "3");
+          if (typeStr === null) { return; }
+          const countStr = prompt("发放数量 (1-999):", "5");
+          if (countStr === null) { return; }
+          await api("POST", "/admin/api/users/grant-vouchers", {
+            username,
+            voucherType: Number(typeStr),
+            count: Number(countStr),
+          });
+          showToast(`已给 ${username} 发放扭蛋券 ×${Number(countStr)}`);
+          await loadOverview();
+        } else if (act === "resetpw") {
+          const pw = prompt(`为 ${username} 设置新密码（至少 6 位）:`);
+          if (!pw) { return; }
+          await api("POST", "/admin/api/users/reset-password", { username, password: pw });
+          showToast(`已重置 ${username} 的密码并清空旧会话`);
+          await loadOverview();
+        } else if (act === "kick") {
+          const r = await api("POST", "/admin/api/users/kick", { username });
+          showToast(`已踢出 ${username}（失效 ${r.kickedSessions} 个会话）`);
+          await loadOverview();
+        } else if (act === "admin") {
+          const val = btn.dataset.val === "1";
+          await api("POST", "/admin/api/users/toggle-admin", { username, hasAdminRole: val });
+          showToast(val ? `已将 ${username} 设为超管` : `已取消 ${username} 的超管权限`);
+          await loadOverview();
+        } else if (act === "delete") {
+          if (!confirm(`确定永久删除账号 ${username} 及其全部云存档？此操作不可恢复。`)) { return; }
+          await api("POST", "/admin/api/users/delete", { username });
+          showToast(`已删除账号 ${username}`);
+          await loadOverview();
+        }
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    async function openSavesModal(username) {
+      const data = await api("GET", `/admin/api/users/saves?username=${encodeURIComponent(username)}`);
+      state.currentSaves = data;
+      $("modal-title").textContent = `${data.username} 的云存档`;
+      const slotsDiv = $("modal-slots");
+      const slotEntries = Object.entries(data.sessionSaves || {});
+      if (slotEntries.length === 0) {
+        slotsDiv.innerHTML = '<div style="color:var(--muted);font-size:13px;">当前没有活跃对局槽位。</div>';
+      } else {
+        slotsDiv.innerHTML = slotEntries.map(([slot, entry]) => {
+          const d = entry.data || {};
+          return `
+            <div class="slot-item">
+              <div>
+                <strong>槽位 #${Number(slot) + 1}</strong>
+                <span class="mono" style="margin-left:8px;">Wave ${d.waveIndex ?? "?"} · Money ${d.money ?? 0} · 更新 ${fmtEpoch(entry.updatedAt)} UTC</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-danger" data-clear-slot="${slot}" data-user="${esc(data.username)}">清空此槽位</button>
+            </div>
+          `;
+        }).join("");
+      }
+      $("modal-json").textContent = JSON.stringify(data, null, 2);
+      $("save-modal").classList.remove("hidden");
+    }
+
+    $("modal-slots").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-clear-slot]");
+      if (!btn) { return; }
+      const slot = Number(btn.dataset.clearSlot);
+      const username = btn.dataset.user;
+      if (!confirm(`确定清空 ${username} 的槽位 #${slot + 1}？`)) { return; }
+      try {
+        await api("POST", "/admin/api/users/clear-slot", { username, slot });
+        showToast(`已清空槽位 #${slot + 1}`);
+        await openSavesModal(username);
+        await loadOverview();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("btn-export-json").addEventListener("click", () => {
+      if (!state.currentSaves) { return; }
+      const blob = new Blob([JSON.stringify(state.currentSaves, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `pokerogue-saves-${state.currentSaves.username}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    $("btn-close-modal").addEventListener("click", () => $("save-modal").classList.add("hidden"));
+    $("save-modal").addEventListener("click", (e) => {
+      if (e.target === $("save-modal")) { $("save-modal").classList.add("hidden"); }
+    });
+
+    // === Pokemon Configurator ===
+    const pokeState = {
+      catalog: null,
+      username: "",
+      systemSave: null,
+      filter: "starters",
+      selectedId: null,
+    };
+
+    async function ensureCatalog() {
+      if (pokeState.catalog) { return pokeState.catalog; }
+      const data = await api("GET", "/admin/api/species-catalog");
+      pokeState.catalog = data.species || [];
+      return pokeState.catalog;
+    }
+
+    function parseAttrBigInt(val) {
+      try { return BigInt(val ?? 0); } catch { return 0n; }
+    }
+
+    function getShinyTierFromAttr(attr) {
+      if (attr & 64n) { return 3; }
+      if (attr & 32n) { return 2; }
+      if (attr & 2n) { return 1; }
+      return 0;
+    }
+
+    function renderPokeList() {
+      const list = $("poke-list");
+      const q = $("poke-search").value.trim().toLowerCase();
+      const dex = (pokeState.systemSave && pokeState.systemSave.dexData) || {};
+      const items = (pokeState.catalog || []).filter((s) => {
+        const entry = dex[String(s.id)];
+        const isUnlocked = entry && parseAttrBigInt(entry.caughtAttr) > 0n;
+        if (pokeState.filter === "starters" && !s.isStarter) { return false; }
+        if (pokeState.filter === "unlocked" && !isUnlocked) { return false; }
+        if (pokeState.filter === "locked" && isUnlocked) { return false; }
+        if (!q) { return true; }
+        return (
+          String(s.id) === q ||
+          String(s.id).includes(q) ||
+          s.zh.toLowerCase().includes(q) ||
+          s.en.toLowerCase().includes(q)
+        );
+      });
+      const shown = items.slice(0, 120);
+      if (shown.length === 0) {
+        list.innerHTML = '<div style="padding:20px;color:var(--muted);text-align:center;">未找到匹配宝可梦</div>';
+        return;
+      }
+      list.innerHTML = shown.map((s) => {
+        const entry = dex[String(s.id)];
+        const attr = entry ? parseAttrBigInt(entry.caughtAttr) : 0n;
+        const unlocked = attr > 0n;
+        const stier = getShinyTierFromAttr(attr);
+        const badge = unlocked
+          ? stier > 0
+            ? `<span class="badge badge-ok">已解锁 · T${stier}闪</span>`
+            : '<span class="badge badge-ok">已解锁</span>'
+          : '<span class="badge badge-muted">未解锁</span>';
+        const activeCls = s.id === pokeState.selectedId ? " active" : "";
+        return `
+          <div class="poke-item${activeCls}" data-sid="${s.id}">
+            <div>
+              <span class="mono" style="color:var(--muted);">#${s.id}</span>
+              <strong style="margin-left:6px;">${esc(s.zh)}</strong>
+              <span style="color:var(--muted);font-size:12px;margin-left:4px;">${esc(s.en)}</span>
+            </div>
+            ${badge}
+          </div>
+        `;
+      }).join("") + (items.length > 120 ? `<div style="padding:10px;text-align:center;color:var(--muted);font-size:12px;">已显示前 120 / ${items.length} 项，输入名称或编号进一步筛选</div>` : "");
+    }
+
+    function renderPokeEditor() {
+      const box = $("poke-editor");
+      const spec = (pokeState.catalog || []).find((s) => s.id === pokeState.selectedId);
+      if (!spec) {
+        box.innerHTML = '<div style="color:var(--muted);padding:32px 12px;text-align:center;">在左侧选择一只宝可梦开始配置。</div>';
+        return;
+      }
+      const key = String(spec.id);
+      const dex = ((pokeState.systemSave && pokeState.systemSave.dexData) || {})[key] || {};
+      const st = ((pokeState.systemSave && pokeState.systemSave.starterData) || {})[key] || {};
+      const attr = parseAttrBigInt(dex.caughtAttr);
+      const unlocked = attr > 0n;
+      const shinyTier = unlocked ? getShinyTierFromAttr(attr) : 3;
+      const formsMask = parseAttrBigInt(spec.formsMask);
+      const genderMask = parseAttrBigInt(spec.genderMask);
+      const allForms = !unlocked || (attr & formsMask) === formsMask;
+      const allGenders = !unlocked || (genderMask === 0n) || ((attr & genderMask) === genderMask);
+      const allNatures = !unlocked || Number(dex.natureAttr || 0) === 0x3fffffe;
+      const ivs = Array.isArray(dex.ivs) && dex.ivs.length === 6 && unlocked ? dex.ivs : [31, 31, 31, 31, 31, 31];
+
+      const abVal = unlocked ? Number(st.abilityAttr || 0) : (spec.abilities || []).reduce((a, x) => a | x.bit, 0);
+      const emVal = unlocked ? Number(st.eggMoves || 0) : (spec.eggMoves || []).reduce((a, x) => a | x.bit, 0);
+      const passiveVal = unlocked ? Number(st.passiveAttr || 0) : 3;
+      const vrVal = unlocked ? Number(st.valueReduction || 0) : 2;
+      const candyVal = unlocked ? Number(st.candyCount || 0) : 999;
+      const winVal = Number(st.classicWinCount || 0);
+
+      const starterHtml = spec.isStarter ? `
+        <div class="poke-sec">
+          <div class="poke-sec-title">
+            <span>初始精灵养成（基础费用 ${spec.starterCost}）</span>
+          </div>
+          <div style="margin-bottom:10px;">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">已解锁特性</div>
+            <div class="chk-row">
+              ${(spec.abilities || []).map((a) => `
+                <label><input type="checkbox" class="pe-ab" value="${a.bit}" ${(abVal & a.bit) ? "checked" : ""} /> ${esc(a.zh)} (${esc(a.en)})</label>
+              `).join("")}
+            </div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;display:flex;justify-content:space-between;">
+              <span>蛋招式</span>
+              <button type="button" class="btn btn-sm" id="pe-em-all">全选蛋招式</button>
+            </div>
+            <div class="chk-row">
+              ${(spec.eggMoves || []).map((m) => `
+                <label><input type="checkbox" class="pe-em" value="${m.bit}" ${(emVal & m.bit) ? "checked" : ""} /> ${esc(m.zh)}</label>
+              `).join("")}
+            </div>
+          </div>
+          <div class="form-2col">
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">被动技能 (${esc(spec.passive && spec.passive.zh || "无")})</label>
+              <select id="pe-passive">
+                <option value="0" ${passiveVal === 0 ? "selected" : ""}>未解锁</option>
+                <option value="1" ${passiveVal === 1 ? "selected" : ""}>已解锁（默认关闭）</option>
+                <option value="3" ${passiveVal === 3 ? "selected" : ""}>已解锁并开启</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">费用减免</label>
+              <select id="pe-vr">
+                <option value="0" ${vrVal === 0 ? "selected" : ""}>0 (原价)</option>
+                <option value="1" ${vrVal === 1 ? "selected" : ""}>-1</option>
+                <option value="2" ${vrVal === 2 ? "selected" : ""}>-2 (满级)</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">糖果数 (0-9999)</label>
+              <input id="pe-candy" type="number" min="0" max="9999" value="${candyVal}" />
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">经典通关丝带数</label>
+              <input id="pe-wins" type="number" min="0" max="9999" value="${winVal}" />
+            </div>
+          </div>
+        </div>
+      ` : '<div class="poke-sec" style="color:var(--muted);font-size:12px;">该物种为进化后形态，仅包含图鉴/闪光/个体值/性格配置（初始选择配置位于其进化链初始形态）。</div>';
+
+      const ivNames = ["HP", "攻击", "防御", "特攻", "特防", "速度"];
+      box.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+          <div>
+            <h3 style="margin:0;font-size:17px;">#${spec.id} ${esc(spec.zh)} <span style="color:var(--muted);font-weight:400;font-size:13px;">${esc(spec.en)}</span></h3>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm btn-primary" id="pe-max-btn">一键拉满</button>
+            <button type="button" class="btn btn-sm btn-danger" id="pe-lock-btn">重置未解锁</button>
+          </div>
+        </div>
+
+        <div class="poke-sec">
+          <div class="poke-sec-title"><span>基础解锁、闪光与形态</span></div>
+          <div class="form-2col" style="margin-bottom:10px;">
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">解锁状态</label>
+              <select id="pe-unlocked">
+                <option value="1" ${unlocked ? "selected" : ""}>已解锁</option>
+                <option value="0" ${unlocked ? "" : "selected"}>未解锁</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">闪光阶数 ${spec.hasVariants ? "(含蓝/红闪)" : "(仅普通闪)"}</label>
+              <select id="pe-shiny">
+                <option value="0" ${shinyTier === 0 ? "selected" : ""}>无闪光</option>
+                <option value="1" ${shinyTier === 1 ? "selected" : ""}>1阶 普通闪</option>
+                <option value="2" ${shinyTier === 2 ? "selected" : ""}>2阶 稀有蓝闪</option>
+                <option value="3" ${shinyTier === 3 ? "selected" : ""}>3阶 史诗红闪</option>
+              </select>
+            </div>
+          </div>
+          <div class="chk-row">
+            <label><input id="pe-forms" type="checkbox" ${allForms ? "checked" : ""} /> 全形态 (${spec.obtainableForms}种)</label>
+            <label><input id="pe-genders" type="checkbox" ${allGenders ? "checked" : ""} /> 双性别</label>
+            <label><input id="pe-natures" type="checkbox" ${allNatures ? "checked" : ""} /> 全部 25 性格</label>
+          </div>
+        </div>
+
+        <div class="poke-sec">
+          <div class="poke-sec-title">
+            <span>个体值 IVs (0-31)</span>
+            <button type="button" class="btn btn-sm" id="pe-iv-6v">一键 6V (全31)</button>
+          </div>
+          <div class="iv-grid">
+            ${ivNames.map((n, i) => `<div><label>${n}</label><input type="number" class="pe-iv" min="0" max="31" value="${ivs[i]}" /></div>`).join("")}
+          </div>
+        </div>
+
+        ${starterHtml}
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+          <button type="button" class="btn btn-primary" id="pe-save-btn">保存配置到云存档</button>
+        </div>
+      `;
+
+      $("pe-iv-6v").addEventListener("click", () => {
+        box.querySelectorAll(".pe-iv").forEach((el) => { el.value = "31"; });
+      });
+      const emAllBtn = $("pe-em-all");
+      if (emAllBtn) {
+        emAllBtn.addEventListener("click", () => {
+          box.querySelectorAll(".pe-em").forEach((el) => { el.checked = true; });
+        });
+      }
+      $("pe-max-btn").addEventListener("click", () => savePokemonConfig(spec, true));
+      $("pe-lock-btn").addEventListener("click", () => savePokemonConfig(spec, false, true));
+      $("pe-save-btn").addEventListener("click", () => savePokemonConfig(spec, false, false));
+    }
+
+    async function savePokemonConfig(spec, forceMax = false, forceLock = false) {
+      const box = $("poke-editor");
+      let payload;
+      if (forceLock) {
+        payload = { username: pokeState.username, speciesId: spec.id, unlocked: false };
+      } else if (forceMax) {
+        payload = {
+          username: pokeState.username,
+          speciesId: spec.id,
+          unlocked: true,
+          shinyTier: 3,
+          allForms: true,
+          allGenders: true,
+          allNatures: true,
+          ivs: [31, 31, 31, 31, 31, 31],
+          abilityAttr: 7,
+          eggMoves: 15,
+          passiveAttr: 3,
+          valueReduction: 2,
+          candyCount: 9999,
+        };
+      } else {
+        const ivs = Array.from(box.querySelectorAll(".pe-iv")).map((el) => Number(el.value));
+        const abilityAttr = Array.from(box.querySelectorAll(".pe-ab:checked")).reduce((a, el) => a | Number(el.value), 0);
+        const eggMoves = Array.from(box.querySelectorAll(".pe-em:checked")).reduce((a, el) => a | Number(el.value), 0);
+        payload = {
+          username: pokeState.username,
+          speciesId: spec.id,
+          unlocked: $("pe-unlocked").value === "1",
+          shinyTier: Number($("pe-shiny").value),
+          allForms: $("pe-forms").checked,
+          allGenders: $("pe-genders").checked,
+          allNatures: $("pe-natures").checked,
+          ivs,
+          abilityAttr,
+          eggMoves,
+          passiveAttr: $("pe-passive") ? Number($("pe-passive").value) : 0,
+          valueReduction: $("pe-vr") ? Number($("pe-vr").value) : 0,
+          candyCount: $("pe-candy") ? Number($("pe-candy").value) : 0,
+          classicWinCount: $("pe-wins") ? Number($("pe-wins").value) : 0,
+        };
+      }
+
+      try {
+        const res = await api("POST", "/admin/api/users/configure-pokemon", payload);
+        if (!pokeState.systemSave.dexData) { pokeState.systemSave.dexData = {}; }
+        pokeState.systemSave.dexData[String(spec.id)] = res.dexEntry;
+        if (res.starterEntry) {
+          if (!pokeState.systemSave.starterData) { pokeState.systemSave.starterData = {}; }
+          pokeState.systemSave.starterData[String(spec.id)] = res.starterEntry;
+        }
+        renderPokeList();
+        renderPokeEditor();
+        showToast(`已保存 #${spec.id} ${spec.zh}（玩家刷新游戏页面即生效）`);
+      } catch (err) {
+        showToast("保存失败: " + err.message, true);
+      }
+    }
+
+    async function openPokemonModal(username) {
+      const [_, saves] = await Promise.all([
+        ensureCatalog(),
+        api("GET", `/admin/api/users/saves?username=${encodeURIComponent(username)}`),
+      ]);
+      if (!saves.systemSave) {
+        showToast(`${username} 还没有初始化存档，请先登录游戏首页进入一次后再配置精灵`, true);
+        return;
+      }
+      pokeState.username = saves.username;
+      pokeState.systemSave = saves.systemSave;
+      pokeState.selectedId = pokeState.selectedId || 1;
+      $("poke-modal-title").textContent = `配置精灵 · ${saves.username}`;
+      $("poke-search").value = "";
+      renderPokeList();
+      renderPokeEditor();
+      $("poke-modal").classList.remove("hidden");
+    }
+
+    $("poke-search").addEventListener("input", renderPokeList);
+    document.querySelectorAll("button[data-pfilter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        pokeState.filter = btn.dataset.pfilter;
+        document.querySelectorAll("button[data-pfilter]").forEach((b) => b.classList.remove("btn-primary"));
+        btn.classList.add("btn-primary");
+        renderPokeList();
+      });
+    });
+    $("poke-list").addEventListener("click", (e) => {
+      const row = e.target.closest(".poke-item[data-sid]");
+      if (!row) { return; }
+      pokeState.selectedId = Number(row.dataset.sid);
+      renderPokeList();
+      renderPokeEditor();
+    });
+    $("btn-unlock-all-poke").addEventListener("click", async () => {
+      if (!pokeState.username) { return; }
+      if (!confirm(`确定一键解锁 ${pokeState.username} 的全部 1084 只图鉴、572 只初始精灵及全模式？`)) { return; }
+      try {
+        const res = await api("POST", "/admin/api/users/unlock-all-pokemon", { username: pokeState.username });
+        showToast(`已全解锁 ${res.dexUnlocked} 只图鉴 / ${res.starterUnlocked} 只初始精灵`);
+        await openPokemonModal(pokeState.username);
+      } catch (err) {
+        showToast("全解锁失败: " + err.message, true);
+      }
+    });
+    $("btn-close-poke").addEventListener("click", () => $("poke-modal").classList.add("hidden"));
+    $("poke-modal").addEventListener("click", (e) => {
+      if (e.target === $("poke-modal")) { $("poke-modal").classList.add("hidden"); }
+    });
+
+    loadOverview();
+  </script>
+</body>
+</html>

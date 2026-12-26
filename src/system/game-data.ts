@@ -1,6 +1,6 @@
 import { pokerogueApi } from "#api/api";
 import { clientSessionId, getSessionDataLocalStorageKey, loggedInUser, updateUserInfo } from "#app/account";
-import { defaultStarterSpecies, saveKey } from "#app/constants";
+import { defaultStarterSpecies, MAX_INT_ATTR_VALUE, saveKey } from "#app/constants";
 import { getGameMode } from "#app/game-mode";
 import { audioManager } from "#app/global-audio-manager";
 import { timedEventManager } from "#app/global-event-manager";
@@ -45,6 +45,13 @@ import type { Variant } from "#sprites/variant";
 import { achvs } from "#system/achv";
 import { ArenaData, type SerializedArenaData } from "#system/arena-data";
 import { ChallengeData } from "#system/challenge-data";
+import {
+  type DreamAnswers,
+  type DreamPartnerSlot,
+  isValidDreamPartner,
+  matchLocalPartner,
+  unlockDreamPartner,
+} from "#system/dream-partner";
 import { EggData } from "#system/egg-data";
 import { GameStats } from "#system/game-stats";
 import { ModifierData as PersistentModifierData } from "#system/modifier-data";
@@ -100,6 +107,20 @@ export class GameData {
   private defaultDexData: DexData | null;
 
   public starterData: StarterData;
+  public dreamPartnerId: StarterSpeciesId | undefined;
+  public secondDreamPartnerId: StarterSpeciesId | undefined;
+  private dreamPreview: { id: StarterSpeciesId; slot: DreamPartnerSlot } | undefined;
+
+  public get dreamPartnerIds(): readonly StarterSpeciesId[] {
+    if (this.dreamPartnerId == null) {
+      return [];
+    }
+    return this.secondDreamPartnerId == null ? [this.dreamPartnerId] : [this.dreamPartnerId, this.secondDreamPartnerId];
+  }
+
+  public isDreamPartner(id: number): boolean {
+    return id === this.dreamPartnerId || id === this.secondDreamPartnerId;
+  }
 
   public gameStats: GameStats;
   public runHistory: RunHistoryData;
@@ -167,6 +188,8 @@ export class GameData {
       gender: settings.general.playerGender,
       dexData: this.dexData,
       starterData: this.starterData,
+      dreamPartnerId: this.dreamPartnerId,
+      secondDreamPartnerId: this.secondDreamPartnerId,
       gameStats: this.gameStats,
       unlocks: this.unlocks,
       achvUnlocks: this.achvUnlocks,
@@ -270,7 +293,99 @@ export class GameData {
     return promise;
   }
 
+  /** An offline tab can still be open when another tab fills either slot. */
+  private syncLocalDreamPartners(): void {
+    if (!bypassLogin || this.secondDreamPartnerId != null) {
+      return;
+    }
+    const cached = localStorage.getItem(`data_${loggedInUser?.username}`);
+    if (!cached) {
+      return;
+    }
+    const saved = JSON.parse(decrypt(cached, true));
+    for (const key of ["dreamPartnerId", "secondDreamPartnerId"] as const) {
+      const id = saved[key];
+      if (!isValidDreamPartner(id)) {
+        break;
+      }
+      if (this[key] != null && this[key] !== id) {
+        throw new Error("Dream partners changed in another tab");
+      }
+      if (!this.isDreamPartner(id)) {
+        this[key] = id;
+        unlockDreamPartner(this, id);
+      }
+    }
+  }
+
+  /** Previewing and rerolling never grant a starter or reserve a slot in the save. */
+  public async previewDreamPartner(answers: DreamAnswers): Promise<StarterSpeciesId> {
+    this.syncLocalDreamPartners();
+    if (this.secondDreamPartnerId != null) {
+      throw new Error("Both dream partners have already been chosen");
+    }
+    const slot = this.dreamPartnerId == null ? 1 : 2;
+    let id: number | null;
+    if (bypassLogin) {
+      const excluded = [...this.dreamPartnerIds];
+      if (this.dreamPreview) {
+        excluded.push(this.dreamPreview.id);
+      }
+      id = matchLocalPartner(answers, excluded);
+    } else {
+      const api = pokerogueApi.savedata.system;
+      id = await api.previewDreamPartner(answers, slot, clientSessionId);
+      if (id === null && (await this.saveSystem())) {
+        id = await api.previewDreamPartner(answers, slot, clientSessionId);
+      }
+    }
+    if (!isValidDreamPartner(id) || this.isDreamPartner(id)) {
+      throw new Error("Invalid dream partner");
+    }
+    this.dreamPreview = { id, slot };
+    return id;
+  }
+
+  /** Confirm the exact preview shown. A stale result must never consume the next slot. */
+  public async confirmDreamPartner(id: StarterSpeciesId): Promise<StarterSpeciesId> {
+    this.syncLocalDreamPartners();
+    const preview = this.dreamPreview;
+    if (!preview || preview.id !== id || preview.slot !== this.dreamPartnerIds.length + 1) {
+      throw new Error("Dream partner preview out of date");
+    }
+    if (!bypassLogin) {
+      const confirmed = await pokerogueApi.savedata.system.confirmDreamPartner(id, preview.slot, clientSessionId);
+      if (confirmed !== id) {
+        throw new Error("Unexpected dream partner confirmation");
+      }
+    }
+    // Stage only the affected records so a failed storage write leaves no partial gift.
+    const key = preview.slot === 1 ? "dreamPartnerId" : "secondDreamPartnerId";
+    const data = this.getSystemSaveData();
+    data[key] = id;
+    data.dexData = { ...this.dexData, [id]: { ...this.dexData[id] } };
+    data.starterData = { ...this.starterData, [id]: { ...this.starterData[id] } };
+    unlockDreamPartner(data, id);
+    this.cacheSystemData(data);
+    this.dexData[id] = data.dexData[id];
+    this.starterData[id] = data.starterData[id];
+    this[key] = id;
+    this.dreamPreview = undefined;
+    return id;
+  }
+
+  private cacheSystemData(data: SystemSaveData): string {
+    const systemData = JSON.stringify(data, (_k: any, v: any) =>
+      typeof v === "bigint" ? (v <= MAX_INT_ATTR_VALUE ? Number(v) : v.toString()) : v,
+    );
+
+    localStorage.setItem(`data_${loggedInUser?.username}`, encrypt(systemData, bypassLogin));
+
+    return systemData;
+  }
+
   public async saveSystem(): Promise<boolean> {
+    this.syncLocalDreamPartners();
     const data = this.getSystemSaveData();
 
     if (!this.validateSystemData(data)) {
@@ -278,12 +393,7 @@ export class GameData {
     }
     globalScene.ui.savingIcon.show();
 
-    const maxIntAttrValue = 0x80000000;
-    const systemData = JSON.stringify(data, (_k: any, v: any) =>
-      typeof v === "bigint" ? (v <= maxIntAttrValue ? Number(v) : v.toString()) : v,
-    );
-
-    localStorage.setItem(`data_${loggedInUser?.username}`, encrypt(systemData, bypassLogin));
+    const systemData = this.cacheSystemData(data);
 
     if (bypassLogin) {
       globalScene.ui.savingIcon.hide();
@@ -402,6 +512,17 @@ export class GameData {
 
     this.dexData = Object.assign(this.dexData, systemData.dexData);
     this.consolidateDexData(this.dexData);
+    this.dreamPartnerId = isValidDreamPartner(systemData.dreamPartnerId) ? systemData.dreamPartnerId : undefined;
+    this.secondDreamPartnerId =
+      this.dreamPartnerId != null
+      && isValidDreamPartner(systemData.secondDreamPartnerId)
+      && systemData.secondDreamPartnerId !== this.dreamPartnerId
+        ? systemData.secondDreamPartnerId
+        : undefined;
+    this.dreamPreview = undefined;
+    for (const id of this.dreamPartnerIds) {
+      unlockDreamPartner(this, id);
+    }
     this.defaultDexData = null;
 
     // Ensure that the player gender in settings matches the player gender in system data
@@ -417,7 +538,11 @@ export class GameData {
 
       if (cachedSystemDataStr) {
         const cachedSystemData = GameData.parseSystemData(cachedSystemDataStr);
-        if (cachedSystemData.timestamp > systemData.timestamp) {
+        if (
+          cachedSystemData.timestamp > systemData.timestamp
+          && cachedSystemData.dreamPartnerId === systemData.dreamPartnerId
+          && cachedSystemData.secondDreamPartnerId === systemData.secondDreamPartnerId
+        ) {
           console.debug("Using cached system data");
           systemData = cachedSystemData;
           systemDataStr = cachedSystemDataStr;
@@ -1227,8 +1352,7 @@ export class GameData {
         ) // TODO: is this bang correct?
       : this.getSessionSaveData();
 
-    const maxIntAttrValue = 0x80000000;
-
+    this.syncLocalDreamPartners();
     const systemData = useCachedSystem
       ? GameData.parseSystemData(decrypt(localStorage.getItem(`data_${loggedInUser?.username}`)!, bypassLogin))
       : this.getSystemSaveData(); // TODO: is this bang correct?
@@ -1249,15 +1373,7 @@ export class GameData {
       clientSessionId,
     };
 
-    localStorage.setItem(
-      `data_${loggedInUser?.username}`,
-      encrypt(
-        JSON.stringify(systemData, (_k: any, v: any) =>
-          typeof v === "bigint" ? (v <= maxIntAttrValue ? Number(v) : v.toString()) : v,
-        ),
-        bypassLogin,
-      ),
-    );
+    this.cacheSystemData(systemData);
 
     localStorage.setItem(
       getSessionDataLocalStorageKey(globalScene.sessionSlotId),
@@ -1431,6 +1547,15 @@ export class GameData {
                 dataStr = dataStr.replace(/"playTime":\d+/, `"playTime":${this.gameStats.playTime + 60}`);
                 const systemData = GameData.parseSystemData(dataStr);
                 valid = !!systemData.dexData && !!systemData.timestamp;
+                // An older backup can restore progress without undoing either confirmed partner.
+                this.syncLocalDreamPartners();
+                if (this.dreamPartnerId != null || !bypassLogin) {
+                  dataStr = JSON.stringify({
+                    ...JSON.parse(dataStr),
+                    dreamPartnerId: this.dreamPartnerId,
+                    secondDreamPartnerId: this.secondDreamPartnerId,
+                  });
+                }
                 break;
               }
               case GameDataType.SESSION: {

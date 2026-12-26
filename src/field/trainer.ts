@@ -693,8 +693,18 @@ export class Trainer extends Phaser.GameObjects.Container {
   }
 
   initSprite(): void {
-    this.getSprites().map((sprite, i) => sprite.setTexture(this.getKey(!!i)).setFrame(0));
-    this.getTintSprites().map((tintSprite, i) => tintSprite.setTexture(this.getKey(!!i)).setFrame(0));
+    const tints = this.getTintSprites();
+    this.getSprites().forEach((sprite, i) => {
+      const key = this.getKey(!!i);
+      const isCompanion = key.startsWith("story_");
+      for (const layer of [sprite, tints[i]]) {
+        layer.setTexture(key).setFrame(isCompanion ? "0001.png" : 0);
+        // Companion art uses two pixels per field unit for facial details.
+        if (isCompanion) {
+          layer.setScale(0.5);
+        }
+      }
+    });
   }
 
   /**
@@ -730,9 +740,10 @@ export class Trainer extends Phaser.GameObjects.Container {
   }
 
   playAnim(): void {
+    const key = this.getKey();
     const trainerAnimConfig = {
-      key: this.getKey(),
-      repeat: 0,
+      key,
+      ...(key.startsWith("story_") ? { frameRate: 12, repeat: -1 } : { repeat: 0 }),
       startFrame: 0,
     };
     const sprites = this.getSprites();

@@ -13,7 +13,7 @@ import {
 } from "#data/daily-run";
 import { parseDailySeed } from "#data/daily-seed-utils";
 import type { PokemonSpecies } from "#data/pokemon-species";
-import { type StoryRoute, storyRoutes } from "#data/story-routes";
+import { type StoryDecision, type StoryRoute, storyRoutes } from "#data/story-routes";
 import { BiomeId } from "#enums/biome-id";
 import { ChallengeType } from "#enums/challenge-type";
 import { Challenges } from "#enums/challenges";
@@ -46,6 +46,7 @@ export class GameMode implements GameModeConfig {
   public isDaily: boolean;
   public dailyConfig?: CustomDailyRunConfig | undefined;
   public storyRouteKey: StoryRoute["key"] | undefined;
+  public storyDecision: StoryDecision | undefined;
   public storyTutorialEnabled: boolean | undefined;
   public hasTrainers: boolean;
   public hasNoShop: boolean;

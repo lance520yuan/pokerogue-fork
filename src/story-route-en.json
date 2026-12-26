@@ -184,5 +184,113 @@
     "storm": "Evacuate those still trapped before fighting Zygarde. A victory must$leave a world that can grow.",
     "blade": "Hilda faces Yveltal. Victory cannot restore everything,$but it can leave tomorrow to the survivors.",
     "cycle": "Even if Eternatus becomes Eternamax,$Gloria will not run back to an earlier day. We move forward from$here."
+  },
+  "decisionPrompt": {
+    "mirror": "Dawn asks: free the Pokémon behind the mirror, or trace the rift?",
+    "portal": "Serena asks: guide the audience home, or follow Hoopa?",
+    "eclipse": "Lillie asks: stay with Snowy, or follow the stolen light?",
+    "fossil": "Iris asks: free the Pokémon under the ice, or trace the fusion?",
+    "memory": "Chloe asks: stay with Eevee, or read Mewtwo’s records?",
+    "crystal": "Liko asks: free the trapped Pokémon, or follow the pendant?",
+    "sky": "May asks: wake the audience, or find the nightmare’s source?",
+    "storm": "Rosa asks: evacuate the forest, or track Zygarde’s cells?",
+    "blade": "Hilda asks: escort the villagers, or follow Oblivion Wing?",
+    "cycle": "Gloria asks: rescue the evacuees, or break the loop first?"
+  },
+  "decisionProtect": {
+    "mirror": "Free the trapped Pokémon",
+    "portal": "Guide the audience home",
+    "eclipse": "Stay with Snowy",
+    "fossil": "Free the Pokémon first",
+    "memory": "Let Eevee take its time",
+    "crystal": "Free those in the crystal",
+    "sky": "Wake the audience first",
+    "storm": "Evacuate the forest",
+    "blade": "Escort the villagers",
+    "cycle": "Rescue those still outside"
+  },
+  "decisionPursue": {
+    "mirror": "Trace the mirrored rift",
+    "portal": "Follow Hoopa’s rings",
+    "eclipse": "Track the missing light",
+    "fossil": "Trace Kyurem’s fusion",
+    "memory": "Read the experiment records",
+    "crystal": "Follow the pendant signal",
+    "sky": "Trace Darkrai’s dream",
+    "storm": "Track Zygarde’s cells",
+    "blade": "Trace Yveltal’s shadow",
+    "cycle": "Trace the energy source"
+  },
+  "wave95Protect": {
+    "mirror": "Dawn and Piplup bring the others out first. The mirror cannot$copy how they wait for each other.",
+    "portal": "Serena leads everyone out with Sylveon and misses the stage that$promised instant fame.",
+    "eclipse": "Lillie and Snowy lean on each other in the dark. This time she$lets herself be afraid too.",
+    "fossil": "Iris lets Excadrill choose a path,$and they lead the trapped dragons out together.",
+    "memory": "Chloe sits beside Eevee at the crossing. Yamper guards the door;$nobody needs an answer yet.",
+    "crystal": "Liko and Hatterene hear the calls from inside the crystal and$open a safe path out.",
+    "sky": "May sets the routine aside and wakes the crowd with Skitty. The$show can wait.",
+    "storm": "Rosa and Delibird spread the escape route. She can find the$storm’s answer later.",
+    "blade": "Hilda and Tepig escort the last family out. She no longer$mistakes a retreat for defeat.",
+    "cycle": "Gloria and Inteleon use the old map to rescue people. Even if$time resets, they were together."
+  },
+  "wave95Pursue": {
+    "mirror": "Dawn follows Pachirisu’s mark to the source,$then finds it has stayed behind to wait for her.",
+    "portal": "Serena finds the seal,$then realizes Pancham nearly stayed alone on a false stage.",
+    "eclipse": "Lillie finds the crystal of stolen light and sees how hard Snowy$has been working to follow her.",
+    "fossil": "Iris follows the fusion into the ruins;$Dragonite brings the lost partners back to her.",
+    "memory": "Chloe reads every prediction and finds no category for “not$decided yet.”",
+    "crystal": "Liko follows the pendant deep into the core;$Meowscarada reminds her Pawmi is still waiting.",
+    "sky": "May finds Darkrai inside the dream and nearly misses Munchlax$calling behind her.",
+    "storm": "Rosa finds the assembling cells,$but Deerling is still in the flood; Serperior turns back for it.",
+    "blade": "Hilda finds the shadow,$but sends Krookodile back for villagers separated from the group.",
+    "cycle": "Gloria finds the source,$but Corviknight is still carrying evacuees. She waits for its$return."
+  },
+  "wave195Protect": {
+    "mirror": "Dawn asks Mamoswine to guard the exit as you free the last$Pokémon caught behind the glass.",
+    "portal": "Serena holds the exit while you guide the last audience members$back to their own world.",
+    "eclipse": "She asks you to guard the way home while the frightened Pokémon$return to safety.",
+    "fossil": "Iris and Haxorus guard the ice wall until everyone has escaped,$then she gives the signal.",
+    "memory": "Chloe leads Eevee out. Even Mewtwo’s new power cannot make it$choose.",
+    "crystal": "Liko holds the exit until the last Pokémon escapes the crystal.",
+    "sky": "May asks you to lead the audience out while her partners guard$the path to waking.",
+    "storm": "Rosa guards the new shoots and shelters before asking you to help$face Zygarde.",
+    "blade": "Hilda holds the escape road. Even a missed pursuit is worth it if$nobody is left behind.",
+    "cycle": "Gloria holds the shelter so that everyone can walk into tomorrow$with their memories."
+  },
+  "wave195Pursue": {
+    "mirror": "Dawn uses Pachirisu’s mark to locate Giratina and end the endless$replay herself.",
+    "portal": "Serena maps the rings and asks you to face Hoopa Unbound beside$her.",
+    "eclipse": "She shares the crystal’s clues,$then walks toward Necrozma with Snowy beside her.",
+    "fossil": "Iris finds the source of the fusion. Guard the exit while she$confronts Kyurem.",
+    "memory": "She gives you the records to check,$then lets Eevee decide whether to face Mewtwo.",
+    "crystal": "Liko finds Terapagos and asks whether it wants to leave with her.",
+    "sky": "May finds the source of the nightmare and stands before Darkrai$with Blaziken.",
+    "storm": "Rosa shares both her repair records and the cell locations,$then challenges Zygarde’s verdict.",
+    "blade": "Hilda reads the names on the stone aloud,$then faces Yveltal with her partners.",
+    "cycle": "Gloria carries the marks left by every loop to Eternatus. She no$longer asks for a perfect retry."
+  },
+  "endingProtect": {
+    "mirror": "The rescued Pokémon perform on a real stage. Dawn says today$needs no scorecard.",
+    "portal": "Everyone returns safely. Serena performs for her friends alone,$and that is enough.",
+    "eclipse": "Moonlight returns. Lillie still holds Snowy’s paw;$asking for help was courage too.",
+    "fossil": "The rescued Pokémon find a new home. Iris says hearing a cry for$help matters more than winning.",
+    "memory": "Eevee remains unevolved,$and Chloe has no fixed plan. Neither calls that failure.",
+    "crystal": "Terapagos sees the open sky. Liko does not put the pendant away$until it makes its own choice.",
+    "sky": "The waking crowd joins a show without scores. May can finally$share the stage with her team.",
+    "storm": "The new saplings survive the storm. Rosa and her partners promise$to visit every year.",
+    "blade": "The village lights return. Hilda cannot restore everyone,$but she can stay and rebuild.",
+    "cycle": "On the first new morning,$Gloria counts everyone who came home before putting away the map."
+  },
+  "endingPursue": {
+    "mirror": "The rift closes. Dawn sketches what she saw so she will remember$her friends before her trophies.",
+    "portal": "She closes the dangerous ring but keeps the map. Next time$someone is lost, she will know the way.",
+    "eclipse": "Lillie records where the light went and resumes her search for$family, checking when Snowy needs rest.",
+    "fossil": "She leaves a map for those who come after. The next rescue will$not begin in the dark.",
+    "memory": "Chloe keeps the research but deletes the conclusion written for$Eevee. Its future is its own.",
+    "crystal": "Liko writes the journey down: the pendant pointed the way,$but she and her partners walked it.",
+    "sky": "May marks the dream’s entrance and stays with those still afraid$to sleep until dawn.",
+    "storm": "Rosa gives her data to the rangers. Winning a fight cannot$replace caring for the forest.",
+    "blade": "Hilda carves their names into a new stone so everyone knows who$this victory belongs to.",
+    "cycle": "Gloria seals the source and leaves the map for those who follow:$nobody needs to restart alone."
   }
 }

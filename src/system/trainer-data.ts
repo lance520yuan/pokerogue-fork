@@ -1,5 +1,5 @@
 import { globalScene } from "#app/global-scene";
-import { storyRoutes } from "#data/story-routes";
+import { type StoryDecision, storyRoutes } from "#data/story-routes";
 import type { TrainerType } from "#enums/trainer-type";
 import { TrainerVariant } from "#enums/trainer-variant";
 import { Trainer } from "#field/trainer";
@@ -12,6 +12,7 @@ export class TrainerData {
   public nameKey: string;
   public partnerNameKey: string | undefined;
   public storyMentorWave: number | undefined;
+  public storyDecision: StoryDecision | undefined;
 
   constructor(source: Trainer | any) {
     const sourceTrainer = source instanceof Trainer ? (source as Trainer) : null;
@@ -27,13 +28,16 @@ export class TrainerData {
     this.storyMentorWave = sourceTrainer?.config.spriteKeyOverride
       ? globalScene.currentBattle.waveIndex
       : source.storyMentorWave;
+    this.storyDecision = sourceTrainer?.config.spriteKeyOverride
+      ? globalScene.gameMode.storyDecision
+      : source.storyDecision;
   }
 
   toTrainer(): Trainer {
     if (this.storyMentorWave) {
       const route = storyRoutes.find(candidate => candidate.mentor === this.trainerType);
       if (route) {
-        return getMentorTrainer(this.storyMentorWave, route);
+        return getMentorTrainer(this.storyMentorWave, route, this.storyDecision);
       }
     }
     return new Trainer(this.trainerType, this.variant, this.partyTemplateIndex, this.nameKey, this.partnerNameKey);

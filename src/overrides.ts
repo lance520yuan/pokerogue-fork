@@ -55,12 +55,18 @@ const storyPreviewWave =
   import.meta.env.DEV && typeof window !== "undefined"
     ? Number(new URLSearchParams(window.location.search).get("storyWave"))
     : 0;
+let storyPreviewLevel = 0;
+if (storyPreviewWave === 25) {
+  storyPreviewLevel = 50;
+} else if (storyPreviewWave === 200) {
+  storyPreviewLevel = 500;
+}
 const overrides =
-  Number.isInteger(storyPreviewWave) && [5, 8, 200].includes(storyPreviewWave)
+  Number.isInteger(storyPreviewWave) && [5, 8, 25, 200].includes(storyPreviewWave)
     ? {
         STARTING_WAVE_OVERRIDE: storyPreviewWave,
         STARTING_BIOME_OVERRIDE: storyPreviewWave === 200 ? BiomeId.END : BiomeId.TOWN,
-        STARTING_LEVEL_OVERRIDE: storyPreviewWave === 200 ? 500 : 0,
+        STARTING_LEVEL_OVERRIDE: storyPreviewLevel,
       }
     : ({} satisfies Partial<InstanceType<OverridesType>>);
 

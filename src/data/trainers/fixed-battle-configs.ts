@@ -1,6 +1,6 @@
 import { FixedBattleConfig, getRandomTrainerFunc } from "#app/battle";
 import { globalScene } from "#app/global-scene";
-import { getStoryRouteTeam, type StoryRoute } from "#data/story-routes";
+import { getStoryDialogueKey, getStoryRouteTeam, type StoryDecision, type StoryRoute } from "#data/story-routes";
 import { BattleType } from "#enums/battle-type";
 import { ClassicFixedBossWaves } from "#enums/fixed-boss-waves";
 import { ModifierTier } from "#enums/modifier-tier";
@@ -15,7 +15,11 @@ import i18next from "i18next";
 export interface FixedBattleConfigs {
   [key: number]: FixedBattleConfig;
 }
-export function getMentorTrainer(waveIndex: number, archivedRoute?: StoryRoute): Trainer {
+export function getMentorTrainer(
+  waveIndex: number,
+  archivedRoute?: StoryRoute,
+  archivedDecision?: StoryDecision,
+): Trainer {
   const route = archivedRoute ?? globalScene.gameMode.getStoryRoute();
   const trainerType = route?.mentor ?? TrainerType.MISTY;
   const config = trainerConfigs[trainerType].clone();
@@ -40,8 +44,8 @@ export function getMentorTrainer(waveIndex: number, archivedRoute?: StoryRoute):
     team.forEach((species, index) => {
       config.setPartyMemberFunc(index, getRandomPartyMemberFunc([species], TrainerSlot.TRAINER, true));
     });
-    const encounterPhase = waveIndex === 5 ? "mentor" : `wave${waveIndex}`;
-    config.encounterMessages = [`storyRoute:${encounterPhase}.${route.key}`];
+    const decision = archivedRoute ? archivedDecision : globalScene.gameMode.storyDecision;
+    config.encounterMessages = [getStoryDialogueKey(route, waveIndex, decision)];
   }
   return new Trainer(trainerType, TrainerVariant.DEFAULT, 0, undefined, undefined, config);
 }

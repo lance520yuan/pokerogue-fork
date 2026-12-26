@@ -107,6 +107,16 @@ export const storyRoutes = [
 ] as const;
 
 export type StoryRoute = (typeof storyRoutes)[number];
+export type StoryDecision = "protect" | "pursue";
+
+export function getStoryDialogueKey(route: StoryRoute, waveIndex: number, decision?: StoryDecision): string {
+  const phase = waveIndex === 5 ? "mentor" : `wave${waveIndex}`;
+  if (decision && (waveIndex === 95 || waveIndex === 195)) {
+    const outcome = decision === "protect" ? "Protect" : "Pursue";
+    return `storyRoute:${phase}${outcome}.${route.key}`;
+  }
+  return `storyRoute:${phase}.${route.key}`;
+}
 
 export function getStoryRouteTeam(route: StoryRoute, waveIndex: number): readonly SpeciesId[] {
   if (waveIndex >= 135) {
@@ -166,3 +176,15 @@ export const storyRouteFieldEffects = {
   blade: { weather: WeatherType.FOG, terrain: TerrainType.PSYCHIC },
   cycle: {},
 } satisfies Record<StoryRoute["key"], { weather?: WeatherType; terrain?: TerrainType }>;
+
+export function getStoryBossTerrain(route: StoryRoute, decision?: StoryDecision): TerrainType | undefined {
+  const effects = storyRouteFieldEffects[route.key];
+  const terrain = "terrain" in effects ? effects.terrain : undefined;
+  if (decision === "protect") {
+    return TerrainType.MISTY;
+  }
+  if (decision === "pursue" && (terrain === TerrainType.MISTY || terrain === undefined)) {
+    return TerrainType.PSYCHIC;
+  }
+  return terrain;
+}

@@ -203,7 +203,9 @@ export class GameOverPhase extends BattlePhase {
 
         if (this.isVictory && isClassic) {
           const route = gameMode.getStoryRoute();
-          const dialogueKey = route ? `storyRoute:ending.${route.key}` : "miscDialogue:ending";
+          const decision = gameMode.storyDecision;
+          const ending = decision === "protect" ? "endingProtect" : "endingPursue";
+          const dialogueKey = route ? `storyRoute:${decision ? ending : "ending"}.${route.key}` : "miscDialogue:ending";
           const companionName = route
             ? i18next.t(`storyRoute:hero.${route.hero}`)
             : i18next.t("miscDialogue:endingName");

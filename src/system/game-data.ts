@@ -771,6 +771,7 @@ export class GameData {
       playTime: globalScene.sessionPlayTime,
       gameMode: globalScene.gameMode.modeId,
       storyRouteKey: globalScene.gameMode.storyRouteKey,
+      storyDecision: globalScene.gameMode.storyDecision,
       storyTutorialEnabled: globalScene.gameMode.storyTutorialEnabled,
       dailyConfig: getSerializedDailyRunConfig(),
       party: globalScene.getPlayerParty().map(p => new PokemonData(p)),
@@ -896,6 +897,10 @@ export class GameData {
     globalScene.gameMode = getGameMode(fromSession.gameMode || GameModes.CLASSIC);
     globalScene.gameMode.storyRouteKey = storyRoutes.find(route => route.key === fromSession.storyRouteKey)?.key;
     globalScene.gameMode.storyTutorialEnabled = fromSession.storyTutorialEnabled;
+    globalScene.gameMode.storyDecision =
+      fromSession.storyDecision === "protect" || fromSession.storyDecision === "pursue"
+        ? fromSession.storyDecision
+        : undefined;
     if (fromSession.challenges) {
       globalScene.gameMode.challenges = fromSession.challenges.map(c => c.toChallenge());
     }

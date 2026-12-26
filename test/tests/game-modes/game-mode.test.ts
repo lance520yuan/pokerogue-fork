@@ -1,14 +1,21 @@
 import { Battle } from "#app/battle";
 import type { GameMode } from "#app/game-mode";
 import { getGameMode } from "#app/game-mode";
-import { getStoryRouteTeam, storyRoutes } from "#data/story-routes";
+import { getStoryBossTerrain, getStoryDialogueKey, getStoryRouteTeam, storyRoutes } from "#data/story-routes";
+import { TerrainType } from "#data/terrain";
 import { BattleType } from "#enums/battle-type";
 import { BiomeId } from "#enums/biome-id";
+import { Button } from "#enums/buttons";
 import { GameModes } from "#enums/game-modes";
 import { SpeciesId } from "#enums/species-id";
+import { UiMode } from "#enums/ui-mode";
 import { Arena } from "#field/arena";
+import { EncounterPhase } from "#phases/encounter-phase";
+import { SelectStarterPhase } from "#phases/select-starter-phase";
 import { TrainerData } from "#system/trainer-data";
 import { GameManager } from "#test/framework/game-manager";
+import { generateStarters } from "#test/utils/game-manager-utils";
+import type { OptionSelectUiHandler } from "#ui/option-select-ui-handler";
 import * as Utils from "#utils/common";
 import Phaser from "phaser";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -71,6 +78,32 @@ describe("game-mode", () => {
       }
     });
 
+    it("gives every route both readable decisions, callbacks and an altered final terrain", () => {
+      for (const route of storyRoutes) {
+        expect(getStoryDialogueKey(route, 25)).toBe(`storyRoute:wave25.${route.key}`);
+        expect(getStoryBossTerrain(route, "protect")).toBe(TerrainType.MISTY);
+        expect(getStoryBossTerrain(route, "pursue")).toBeDefined();
+        expect(getStoryBossTerrain(route, "pursue")).not.toBe(TerrainType.MISTY);
+        for (const decision of ["protect", "pursue"] as const) {
+          const suffix = decision === "protect" ? "Protect" : "Pursue";
+          for (const wave of [95, 195]) {
+            const key = `wave${wave}${suffix}` as const;
+            expect(getStoryDialogueKey(route, wave, decision)).toBe(`storyRoute:${key}.${route.key}`);
+            expect(storyRouteEn[key][route.key].split("$").every(page => page.length <= 65)).toBe(true);
+            expect(storyRouteZh[key][route.key].split("$").every(page => page.length <= 30)).toBe(true);
+          }
+          const endingKey = `ending${suffix}` as const;
+          expect(storyRouteEn[endingKey][route.key]).toBeTruthy();
+          expect(storyRouteZh[endingKey][route.key]).toBeTruthy();
+          const option = `decision${suffix}` as const;
+          expect(storyRouteEn[option][route.key]).toBeTruthy();
+          expect(storyRouteZh[option][route.key]).toBeTruthy();
+        }
+        expect(storyRouteEn.decisionPrompt[route.key]).toBeTruthy();
+        expect(storyRouteZh.decisionPrompt[route.key]).toBeTruthy();
+      }
+    });
+
     it("keeps a seeded story route stable and uses its boss on the final wave", () => {
       const first = classicGameMode.getStoryRoute();
       expect(classicGameMode.getStoryRoute()).toBe(first);
@@ -116,6 +149,50 @@ describe("game-mode", () => {
       const saved = new TrainerData(mentor);
       classicGameMode.storyRouteKey = "memory";
       expect(saved.toTrainer().getKey()).toBe("story_serena");
+    });
+
+    it("reconstructs a historical companion's dialogue using its archived decision", () => {
+      classicGameMode.storyRouteKey = "portal";
+      classicGameMode.storyDecision = "protect";
+      game.scene.gameMode = classicGameMode;
+      game.scene.currentBattle = new Battle(classicGameMode, {
+        waveIndex: 95,
+        battleType: BattleType.WILD,
+        double: false,
+      });
+      const trainer = classicGameMode.getFixedBattle(95)!.getTrainer();
+      const archived = new TrainerData(trainer);
+      classicGameMode.storyDecision = "pursue";
+      classicGameMode.storyRouteKey = "memory";
+      expect(archived.toTrainer().config.encounterMessages).toEqual(["storyRoute:wave95Protect.portal"]);
+    });
+
+    it.each([
+      ["protect", 0],
+      ["pursue", 1],
+    ] as const)("shows and persists the wave-25 %s choice", async (decision, cursor) => {
+      game.override.startingWave(25).startingBiome(BiomeId.TOWN).startingLevel(60);
+      await game.runToTitle();
+      game.onNextPrompt("TitlePhase", UiMode.TITLE, () => {
+        game.scene.gameMode = getGameMode(GameModes.CLASSIC);
+        const starters = generateStarters(game.scene, [SpeciesId.KYUREM]);
+        game.scene.phaseManager.pushPhase(new EncounterPhase(false));
+        new SelectStarterPhase().initBattle(starters);
+      });
+      vi.spyOn(game.scene.ui, "shouldSkipDialogue").mockReturnValue(true);
+      let choiceWasShown = false;
+      game.onNextPrompt("EncounterPhase", UiMode.OPTION_SELECT, () => {
+        const handler = game.scene.ui.getHandler() as OptionSelectUiHandler;
+        expect(handler["options"]).toHaveLength(2);
+        choiceWasShown = true;
+        handler.setCursor(cursor);
+        handler.processInput(Button.ACTION);
+      });
+      await game.phaseInterceptor.to("CommandPhase", false);
+      expect(choiceWasShown).toBe(true);
+      expect(game.scene.gameMode.storyDecision).toBe(decision);
+      await game.reload.reloadSession();
+      expect(game.scene.gameMode.storyDecision).toBe(decision);
     });
 
     it("does NOT spawn trainers within 3 waves of fixed battle", () => {

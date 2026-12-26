@@ -10,7 +10,7 @@ import { initEncounterAnims, loadEncounterAnimAssets } from "#data/battle-anims"
 import { getCharVariantFromDialogue } from "#data/dialogue";
 import { SpeciesFormChangePreSummonTrigger } from "#data/form-change-triggers";
 import { getNatureName } from "#data/nature";
-import { storyRouteFieldEffects } from "#data/story-routes";
+import { getStoryBossTerrain, type StoryDecision, type StoryRoute, storyRouteFieldEffects } from "#data/story-routes";
 import { BattleType } from "#enums/battle-type";
 import { BattlerIndex } from "#enums/battler-index";
 import { BiomeId } from "#enums/biome-id";
@@ -331,8 +331,9 @@ export class EncounterPhase extends BattlePhase {
               if ("weather" in effects) {
                 globalScene.arena.trySetWeather(effects.weather);
               }
-              if ("terrain" in effects) {
-                globalScene.arena.trySetTerrain(effects.terrain, true);
+              const terrain = getStoryBossTerrain(route, globalScene.gameMode.storyDecision);
+              if (terrain !== undefined) {
+                globalScene.arena.trySetTerrain(terrain, true);
               }
             }
           }
@@ -349,6 +350,32 @@ export class EncounterPhase extends BattlePhase {
             });
         }
       });
+    });
+  }
+
+  private showStoryDecision(route: StoryRoute, onDecision: () => void): void {
+    const { ui } = globalScene;
+    const choose = (decision: StoryDecision) => {
+      globalScene.gameMode.storyDecision = decision;
+      ui.setMode(UiMode.MESSAGE).then(async () => {
+        ui.clearText();
+        if (await globalScene.gameData.saveAll(true, true)) {
+          onDecision();
+        } else {
+          globalScene.reset(true);
+        }
+      });
+      return true;
+    };
+    ui.showText(i18next.t(`storyRoute:decisionPrompt.${route.key}`), {
+      callback: () =>
+        ui.setOverlayMode(UiMode.OPTION_SELECT, {
+          blockCancelButton: true,
+          options: [
+            { label: i18next.t(`storyRoute:decisionProtect.${route.key}`), handler: () => choose("protect") },
+            { label: i18next.t(`storyRoute:decisionPursue.${route.key}`), handler: () => choose("pursue") },
+          ],
+        }),
     });
   }
 
@@ -512,10 +539,23 @@ export class EncounterPhase extends BattlePhase {
         );
         const showDialogueAndSummon = () => {
           globalScene.ui.showDialogue(message, trainer!.getName(TrainerSlot.NONE, true), () => {
-            globalScene.charSprite
-              .hide()
-              .then(() => globalScene.hideFieldOverlay(250))
-              .then(() => doSummon());
+            const summon = () => {
+              globalScene.charSprite
+                .hide()
+                .then(() => globalScene.hideFieldOverlay(250))
+                .then(() => doSummon());
+            };
+            const route = globalScene.gameMode.getStoryRoute();
+            if (
+              route
+              && globalScene.currentBattle.waveIndex === 25
+              && trainer?.getKey() === `story_${route.hero}`
+              && !globalScene.gameMode.storyDecision
+            ) {
+              this.showStoryDecision(route, summon);
+            } else {
+              summon();
+            }
           });
         };
         if (trainer?.config.hasCharSprite && !globalScene.ui.shouldSkipDialogue(message)) {

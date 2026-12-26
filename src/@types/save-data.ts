@@ -58,6 +58,8 @@ export interface SessionSaveData {
   /** Explicitly selected story route; older saves fall back to their seed. */
   storyRouteKey?: string;
   storyTutorialEnabled?: boolean;
+  /** The choice made with the companion at wave 25. */
+  storyDecision?: "protect" | "pursue";
   dailyConfig?: SerializedDailyRunConfig;
   party: PokemonData[];
   enemyParty: PokemonData[];

@@ -19,14 +19,14 @@ export function getMentorTrainer(waveIndex: number, archivedRoute?: StoryRoute):
   const route = archivedRoute ?? globalScene.gameMode.getStoryRoute();
   const trainerType = route?.mentor ?? TrainerType.MISTY;
   const config = trainerConfigs[trainerType].clone();
-  const template =
-    waveIndex <= 5
-      ? trainerPartyTemplates.ONE_AVG
-      : waveIndex <= 45
-        ? trainerPartyTemplates.TWO_AVG
-        : waveIndex <= 75
-          ? trainerPartyTemplates.THREE_AVG
-          : trainerPartyTemplates.FOUR_WEAK;
+  let template = trainerPartyTemplates.FOUR_WEAK;
+  if (waveIndex <= 5) {
+    template = trainerPartyTemplates.ONE_AVG;
+  } else if (waveIndex <= 8) {
+    template = trainerPartyTemplates.TWO_AVG;
+  } else if (waveIndex <= 25) {
+    template = trainerPartyTemplates.THREE_AVG;
+  }
   config.setPartyTemplates(template);
   config.setPartyTemplateFunc(() => template);
   config.setHasVoucher(false);

@@ -1,5 +1,6 @@
 import { FixedBattleConfig, getRandomTrainerFunc } from "#app/battle";
 import { globalScene } from "#app/global-scene";
+import type { StoryRoute } from "#data/story-routes";
 import { BattleType } from "#enums/battle-type";
 import { ClassicFixedBossWaves } from "#enums/fixed-boss-waves";
 import { ModifierTier } from "#enums/modifier-tier";
@@ -13,8 +14,8 @@ import i18next from "i18next";
 export interface FixedBattleConfigs {
   [key: number]: FixedBattleConfig;
 }
-function getMentorTrainer(waveIndex: number): Trainer {
-  const route = globalScene.gameMode.getStoryRoute();
+export function getMentorTrainer(waveIndex: number, archivedRoute?: StoryRoute): Trainer {
+  const route = archivedRoute ?? globalScene.gameMode.getStoryRoute();
   const trainerType = route?.mentor ?? TrainerType.MISTY;
   const config = trainerConfigs[trainerType].clone();
   const template =

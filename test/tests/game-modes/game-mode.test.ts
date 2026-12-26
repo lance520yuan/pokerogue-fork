@@ -70,6 +70,20 @@ describe("game-mode", () => {
       }
     });
 
+    it("reconstructs an archived companion independent of the current route", () => {
+      classicGameMode.storyRouteKey = "portal";
+      game.scene.gameMode = classicGameMode;
+      game.scene.currentBattle = new Battle(classicGameMode, {
+        waveIndex: 5,
+        battleType: BattleType.WILD,
+        double: false,
+      });
+      const mentor = classicGameMode.getFixedBattle(5)!.getTrainer();
+      const saved = new TrainerData(mentor);
+      classicGameMode.storyRouteKey = "memory";
+      expect(saved.toTrainer().getKey()).toBe("story_serena");
+    });
+
     it("does NOT spawn trainers within 3 waves of fixed battle", () => {
       // set wave 16 to be a fixed trainer fight meaning wave 13-19 don't allow trainer spawns
       vi.spyOn(classicGameMode, "isFixedBattle").mockImplementation((n: number) => n === 16);

@@ -1,7 +1,9 @@
 import { globalScene } from "#app/global-scene";
+import { storyRoutes } from "#data/story-routes";
 import type { TrainerType } from "#enums/trainer-type";
 import { TrainerVariant } from "#enums/trainer-variant";
 import { Trainer } from "#field/trainer";
+import { getMentorTrainer } from "#trainers/fixed-battle-configs";
 
 export class TrainerData {
   public trainerType: TrainerType;
@@ -28,10 +30,10 @@ export class TrainerData {
   }
 
   toTrainer(): Trainer {
-    if (this.storyMentorWave && globalScene.gameMode.isClassic) {
-      const mentor = globalScene.gameMode.getFixedBattle(this.storyMentorWave)?.getTrainer();
-      if (mentor) {
-        return mentor;
+    if (this.storyMentorWave) {
+      const route = storyRoutes.find(candidate => candidate.mentor === this.trainerType);
+      if (route) {
+        return getMentorTrainer(this.storyMentorWave, route);
       }
     }
     return new Trainer(this.trainerType, this.variant, this.partyTemplateIndex, this.nameKey, this.partnerNameKey);

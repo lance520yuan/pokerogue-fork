@@ -83,7 +83,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: #484050;
+  background: #14152c;
 
   /*
     Keep the game canvas out of display cutouts (notches, punch-holes) while retaining
@@ -137,6 +137,26 @@ body {
 
   body:has(> #touchControls.visible) #app > div:first-child {
     transform-origin: top !important;
+  }
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  /* Center the 16:9 canvas above the controls, keeping the Phaser DOM inputs aligned. */
+  body:has(> #touchControls.visible) #app {
+    box-sizing: border-box;
+    padding-top: max(0px, 36dvh - 28.125vw);
+  }
+}
+
+@media (orientation: landscape) {
+  /* These screens accept direct taps. Leave the left-hand actions unobstructed. */
+  #touchControls:not([data-configuring]):is(
+      [data-ui-mode="LOGIN_OR_REGISTER"],
+      [data-ui-mode="LOGIN_FORM"],
+      [data-ui-mode="REGISTRATION_FORM"],
+      [data-ui-mode="TITLE"]
+    ) {
+    display: none;
   }
 }
 

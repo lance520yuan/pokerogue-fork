@@ -91,6 +91,14 @@ export class MockRectangle implements MockGameObject {
     return this;
   }
 
+  setInteractive(): this {
+    return this;
+  }
+
+  on(): this {
+    return this;
+  }
+
   off(): this {
     return this;
   }

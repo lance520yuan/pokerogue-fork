@@ -1,6 +1,7 @@
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
 import { activeOverrides } from "#app/overrides";
+import { GAME_TITLE } from "#constants/app-constants";
 import { UiMode } from "#enums/ui-mode";
 import { AwaitableUiHandler } from "#ui/awaitable-ui-handler";
 import type { UiHandler } from "#ui/ui-handler";
@@ -31,7 +32,10 @@ function showTutorialDialogue(key: string, callback: () => void): void {
 const tutorialHandlers = {
   [Tutorial.INTRO]: () => {
     return new Promise<void>(resolve => {
-      globalScene.ui.showText(i18next.t("tutorial:intro"), { callback: () => resolve(), prompt: true });
+      globalScene.ui.showText(i18next.t("tutorial:intro").replaceAll("PokéRogue", GAME_TITLE), {
+        callback: () => resolve(),
+        prompt: true,
+      });
     });
   },
   [Tutorial.BATTLE_BASICS]: () => {

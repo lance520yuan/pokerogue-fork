@@ -1,4 +1,3 @@
-import { timedEventManager } from "#app/global-event-manager";
 import { globalScene } from "#app/global-scene";
 import { activeOverrides } from "#app/overrides";
 import { SceneBase } from "#app/scene-base";
@@ -8,11 +7,11 @@ import { GachaType } from "#enums/gacha-types";
 import { getBiomeAssetRequests } from "#field/arena";
 import { initializeGame } from "#init/init";
 import { CacheBustedLoaderPlugin } from "#plugins/cache-busted-loader-plugin";
+import { addTitleMark } from "#ui/title-screen";
 import { getWindowVariantSuffix, WindowVariant } from "#ui/ui-theme";
 import { hasAllLocalizedSprites, localPing } from "#utils/common";
 import { getEnumValues } from "#utils/enums";
 import i18next from "i18next";
-import type { GameObjects } from "phaser";
 import Phaser from "phaser";
 
 export class LoadingScene extends SceneBase {
@@ -34,9 +33,6 @@ export class LoadingScene extends SceneBase {
     // so we should organize these based on type more strongly
     // Load menu images
     this.loadImage("loading_bg", "arenas")
-      .loadImage("logo", "")
-      .loadImage("logo_fake", "")
-      .loadImage("snow", "")
       .loadAtlas("bg", "ui")
       .loadAtlas("prompt", "ui")
       .loadImage("candy", "ui")
@@ -308,7 +304,6 @@ export class LoadingScene extends SceneBase {
       )
 
       // egg gacha stuff
-      .loadEventImages(lang)
       .loadAtlas("categories", "")
       .loadAtlas("egg", "egg")
       .loadAtlas("egg_crack", "egg")
@@ -393,28 +388,16 @@ export class LoadingScene extends SceneBase {
       .setScale(6)
       .setVisible(false);
 
-    const graphics = this.add //
-      .graphics()
-      .lineStyle(4, 0xff00ff, 1)
-      .setDepth(10);
+    const midWidth = this.cameras.main.width / 2;
+    const midHeight = this.cameras.main.height / 2;
+    const logo = addTitleMark(this, midWidth, 235).setScale(6);
+    logo.x -= logo.displayWidth / 2;
 
+    const progressBox = this.add
+      .graphics()
+      .fillStyle(0x393856)
+      .fillRect(midWidth - 360, 380, 720, 24);
     const progressBar = this.add.graphics();
-
-    const progressBox = this.add //
-      .graphics()
-      .lineStyle(5, 0xff00ff, 1.0)
-      .fillStyle(0x222222, 0.8);
-
-    const width = this.cameras.main.width;
-    const height = this.cameras.main.height;
-    const midWidth = width / 2;
-    const midHeight = height / 2;
-
-    const logo = this.add //
-      .image(midWidth, 240, "")
-      .setVisible(false)
-      .setOrigin(0.5, 0.5)
-      .setScale(4);
 
     const percentText = this.make
       .text({
@@ -447,7 +430,7 @@ export class LoadingScene extends SceneBase {
         text: i18next.t("menu:disclaimer"),
         style: {
           font: "72px emerald",
-          color: "#DA3838",
+          color: "#ffb86a",
         },
       })
       .setOrigin(0.5, 0.5);
@@ -465,10 +448,8 @@ export class LoadingScene extends SceneBase {
       })
       .setOrigin(0.5, 0.5);
 
-    const loadingGraphics: (GameObjects.Image | GameObjects.Graphics | GameObjects.Text)[] = [];
-    loadingGraphics.push(
+    const loadingGraphics = [
       bg,
-      graphics,
       progressBar,
       progressBox,
       logo,
@@ -476,7 +457,7 @@ export class LoadingScene extends SceneBase {
       assetText,
       disclaimerText,
       disclaimerDescriptionText,
-    );
+    ];
 
     if (!mobile) {
       loadingGraphics.forEach(g => {
@@ -513,27 +494,15 @@ export class LoadingScene extends SceneBase {
       })
       .on(this.LOAD_EVENTS.PROGRESS, (progress: number) => {
         percentText.setText(`${Math.floor(progress * 100)}%`);
-        // need to reset fill style due to `clear` restting it
         progressBar
           .clear()
-          .fillStyle(0xffffff, 0.8)
-          .fillRect(midWidth - 320, 360, 640 * progress, 64);
+          .fillStyle(0xffc670)
+          .fillRect(midWidth - 360, 380, 720 * progress, 24);
       })
       .on(this.LOAD_EVENTS.FILE_COMPLETE, (key: string) => {
         assetText.setText(i18next.t("menu:loadingAsset", { assetName: key }));
-        switch (key) {
-          case "loading_bg":
-            bg.setTexture("loading_bg");
-            if (mobile) {
-              bg.setVisible(true);
-            }
-            break;
-          case "logo":
-            logo.setTexture("logo");
-            if (mobile) {
-              logo.setVisible(true);
-            }
-            break;
+        if (key === "loading_bg") {
+          bg.setTexture("loading_bg").setVisible(mobile || bg.visible);
         }
       })
       .on(this.LOAD_EVENTS.COMPLETE, () => {
@@ -572,26 +541,6 @@ export class LoadingScene extends SceneBase {
       for (let w = 1; w <= 5; w++) {
         this.loadImage(`window_${w}${getWindowVariantSuffix(wv)}`, "ui/windows");
       }
-    }
-    return this;
-  }
-
-  private loadEventImages(lang: string): this {
-    if (timedEventManager.activeEventHasBanner()) {
-      const availableLangs = timedEventManager.getEventBannerLangs();
-      const bannerKey = timedEventManager.getEventBannerKey();
-      const bannerBases = timedEventManager.getBannerBases();
-      // fallback to EN banner if translation not found
-      if (!availableLangs.includes(lang)) {
-        lang = "en";
-      }
-      this.loadImage(`${bannerKey}-${lang}`, `events/${bannerKey}`);
-      for (let i = 0; i < bannerBases; i++) {
-        this.loadImage(`${bannerKey}-${i + 1}`, `events/${bannerKey}`);
-      }
-    }
-    if (timedEventManager.getLogoKey() !== "logo") {
-      this.loadImage(timedEventManager.getLogoKey(), "events/logos");
     }
     return this;
   }

@@ -1,0 +1,13 @@
+{
+  "name": "Poker-lance-改",
+  "short_name": "Poker-lance-改",
+  "scope": "/",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#14152c",
+  "theme_color": "#14152c",
+  "icons": [
+    { "src": "/logo128.png", "sizes": "128x128", "type": "image/png" },
+    { "src": "/logo512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

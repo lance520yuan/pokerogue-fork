@@ -1,3 +1,6 @@
+/** The name of this fork, including the final character used for its seal. */
+export const GAME_TITLE = "Poker-lance-改";
+
 /**
  * `true` if running in "development" mode which happens when:
  * - The build mode is "development" (`pnpm build:dev` which runs `vite build --mode development`) or

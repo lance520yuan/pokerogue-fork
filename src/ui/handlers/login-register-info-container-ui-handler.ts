@@ -4,6 +4,7 @@ import { UiMode } from "#enums/ui-mode";
 import { SUPPORTED_LANGUAGE_ENTRIES } from "#system/supported-languages";
 import type { ModalConfig, OptionSelectItem, OptionSelectModeConfig } from "#types/ui-types";
 import { FormModalUiHandler } from "#ui/form-modal-ui-handler";
+import { addTitleBackdrop } from "#ui/title-screen";
 import { fixedInt } from "#utils/common";
 import i18next from "i18next";
 import JSZip from "jszip";
@@ -33,6 +34,7 @@ const ERR_NO_SAVES: string = "No save files found";
 const ERR_TOO_MANY_SAVES: string = "Too many save files found";
 
 export abstract class LoginRegisterInfoContainerUiHandler extends FormModalUiHandler {
+  private backdrop: Phaser.GameObjects.Container;
   private usernameInfoImage: Phaser.GameObjects.Image;
   private saveDownloadImage: Phaser.GameObjects.Image;
   private changeLanguageImage: Phaser.GameObjects.Image;
@@ -62,10 +64,20 @@ export abstract class LoginRegisterInfoContainerUiHandler extends FormModalUiHan
   public override setup(): void {
     super.setup();
     this.buildInfoContainer();
+    this.backdrop = addTitleBackdrop(globalScene, true)
+      .setPosition(0, -globalScene.scaledCanvas.height)
+      .setVisible(false);
+    // Keep the login prompt and OAuth errors in the existing message layer.
+    this.getUi().addAt(this.backdrop, 1);
   }
 
   public override clear(): void {
     super.clear();
+    this.backdrop.setVisible(false);
+    for (const icon of [this.usernameInfoImage, this.saveDownloadImage, this.changeLanguageImage]) {
+      icon.off("pointerdown");
+    }
+    globalScene.tweens.killTweensOf(this.infoContainer);
     this.infoContainer //
       .setVisible(false)
       .setActive(false);
@@ -74,6 +86,7 @@ export abstract class LoginRegisterInfoContainerUiHandler extends FormModalUiHan
 
   public override destroy(): void {
     super.destroy();
+    this.backdrop.destroy();
     this.infoContainer.destroy();
   }
 
@@ -91,50 +104,49 @@ export abstract class LoginRegisterInfoContainerUiHandler extends FormModalUiHan
       .setVisible(false)
       .disableInteractive();
 
+    for (const icon of [this.usernameInfoImage, this.saveDownloadImage, this.changeLanguageImage]) {
+      const tile = globalScene.add.rectangle(icon.x - 2, icon.y - 2, 16, 16, 0xd3d2ec, 0.8).setOrigin(0);
+      this.infoContainer.addAt(tile, 0);
+    }
     this.getUi().add(this.infoContainer);
   }
 
-  protected showInfoContainer(config: ModalConfig) {
+  protected showInfoContainer(config: ModalConfig, x = 10, y = 4) {
+    this.backdrop.setVisible(true);
     this.infoContainer //
-      .setPosition(5, -76)
+      .setPosition(x, y - globalScene.scaledCanvas.height + 24)
       .setVisible(true);
     this.getUi().moveTo(this.infoContainer, this.getUi().length - 1);
 
-    this.usernameInfoImage //
-      .setPositionRelative(this.infoContainer, 0, 0)
-      .on("pointerdown", () => this.showUsernames(config));
+    this.usernameInfoImage.on("pointerdown", () => this.showUsernames(config));
 
-    this.saveDownloadImage //
-      .setPositionRelative(this.infoContainer, 20, 0)
-      .on("pointerdown", () => this.downloadSaves(config));
+    this.saveDownloadImage.on("pointerdown", () => this.downloadSaves(config));
 
-    this.changeLanguageImage //
-      .setPositionRelative(this.infoContainer, 40, 0)
-      .on("pointerdown", () => {
-        this.setInteractive(false);
+    this.changeLanguageImage.on("pointerdown", () => {
+      this.setInteractive(false);
 
-        const options: OptionSelectItem[] = [];
-        const maxOptions = LANGUAGE_MAX_OPTIONS;
+      const options: OptionSelectItem[] = [];
+      const maxOptions = LANGUAGE_MAX_OPTIONS;
 
-        for (const [lang, props] of Object.entries(SUPPORTED_LANGUAGE_ENTRIES)) {
-          if (lang === i18next.resolvedLanguage) {
-            continue;
-          }
-
-          const label = props.label;
-          const handler = (): boolean => this.changeLanguageHandler(lang);
-
-          options.push({ label, handler });
+      for (const [lang, props] of Object.entries(SUPPORTED_LANGUAGE_ENTRIES)) {
+        if (lang === i18next.resolvedLanguage) {
+          continue;
         }
 
-        options.push({
-          label: i18next.t("settings:back"),
-          handler: () => this.cancelLanguageChangeHandler(),
-        });
+        const label = props.label;
+        const handler = (): boolean => this.changeLanguageHandler(lang);
 
-        const optionSelectConfig: OptionSelectModeConfig = { options, maxOptions, inputDelay: 1000 };
-        globalScene.ui.setOverlayMode(UiMode.OPTION_SELECT, optionSelectConfig);
+        options.push({ label, handler });
+      }
+
+      options.push({
+        label: i18next.t("settings:back"),
+        handler: () => this.cancelLanguageChangeHandler(),
       });
+
+      const optionSelectConfig: OptionSelectModeConfig = { options, maxOptions, inputDelay: 1000 };
+      globalScene.ui.setOverlayMode(UiMode.OPTION_SELECT, optionSelectConfig);
+    });
 
     this.infoContainer.setAlpha(0);
     globalScene.tweens.add({
@@ -255,8 +267,9 @@ export abstract class LoginRegisterInfoContainerUiHandler extends FormModalUiHan
 
   private onFail(error: string, config: ModalConfig): void {
     const ui = globalScene.ui;
+    const mode = ui.mode;
     ui.setMode(UiMode.LOADING, { buttonActions: [] });
-    ui.setModeForceTransition(UiMode.LOGIN_OR_REGISTER, Object.assign(config, { errorMessage: error?.trim() }));
+    ui.setMode(mode, { ...config, errorMessage: error.trim() });
     ui.playError();
   }
 

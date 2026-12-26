@@ -27,7 +27,7 @@ interface ManifestEntry {
  */
 const CRITICAL_STYLE = `
   <style>
-    html, body { background: #484050; }
+    html, body { background: #14152c; }
     @media (display-mode: fullscreen) {
       body { background: #000000; }
     }
@@ -78,7 +78,7 @@ const BOOTSTRAP_SCRIPT = `
         .catch(function (err) {
           console.error("Failed to fetch current asset manifest:", err);
           document.body.innerHTML =
-            '<p style="color:#fff;text-align:center;margin-top:2em;">Failed to load PokéRogue. Please check your connection and try again.</p>';
+            '<p style="color:#fff;text-align:center;margin-top:2em;">Failed to load Poker-lance-改. Please check your connection and try again.</p>';
         });
     })();
   </script>`;

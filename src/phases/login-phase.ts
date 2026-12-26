@@ -142,7 +142,7 @@ export class LoginPhase extends Phase {
 
     const backButton = () => {
       phaseManager.unshiftNew("LoginPhase", false);
-      this.end();
+      super.end();
     };
 
     const loginButton = async () => {
@@ -173,7 +173,7 @@ export class LoginPhase extends Phase {
 
     const backButton = () => {
       phaseManager.unshiftNew("LoginPhase", false);
-      this.end();
+      super.end();
     };
 
     const registerButton = async () => {

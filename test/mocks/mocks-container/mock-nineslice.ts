@@ -16,4 +16,7 @@ export class MockNineslice extends MockContainer {
     this.topHeight = topHeight;
     this.bottomHeight = bottomHeight;
   }
+  setTintMode(): this {
+    return this;
+  }
 }

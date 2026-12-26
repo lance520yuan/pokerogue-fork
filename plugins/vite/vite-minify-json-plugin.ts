@@ -7,6 +7,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { hash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { clearLine, moveCursor } from "node:readline";
@@ -14,7 +15,9 @@ import chalk from "chalk";
 import type { Logger, Plugin as VitePlugin } from "vite";
 
 const NAME = "minify-public-json-files";
-const VERSION = "3.1.2";
+const VERSION = "3.2.0";
+
+const CACHEABLE_FILE = /\.(?:json|png|jpe?g|webp|svg|mp4|m4a|mp3|wav|ogg|ttf|woff2?)$/i;
 
 /** Patterns that should be excluded, meant to be excluded at any level */
 const EXCLUDE_PATTERNS = [
@@ -67,12 +70,13 @@ export function minifyPublicJsonFiles(): VitePlugin {
     }
   };
 
-  const minifyJsonFiles = (dir: string, outDir: string): void => {
+  const minifyJsonFiles = (dir: string, outDir: string, manifest: Record<string, string>, prefix: string): void => {
     const files = readdirSync(dir);
 
     for (const file of files) {
       const fullPath = join(dir, file);
       const outputFilePath = join(outDir, file);
+      const publicPath = `${prefix}/${file}`;
       const stat = statSync(fullPath);
 
       if (skipExcludes(file)) {
@@ -88,17 +92,20 @@ export function minifyPublicJsonFiles(): VitePlugin {
         // Recurse into subdirectories
         const nestedOutputDir = join(outDir, file);
         mkdirSync(nestedOutputDir, { recursive: true });
-        minifyJsonFiles(fullPath, nestedOutputDir);
+        minifyJsonFiles(fullPath, nestedOutputDir, manifest, publicPath);
         continue;
       }
 
       if (file.endsWith(".json")) {
         minifyFile(fullPath, outputFilePath);
-        continue;
+      } else {
+        copyFileSync(fullPath, outputFilePath);
       }
 
-      // Copy other files as-is
-      copyFileSync(fullPath, outputFilePath);
+      // Version the bytes served to players so rebuilding unchanged files keeps their cached URLs.
+      if (CACHEABLE_FILE.test(file)) {
+        manifest[publicPath] = hash("sha256", readFileSync(outputFilePath)).slice(0, 12);
+      }
     }
   };
 
@@ -123,8 +130,10 @@ export function minifyPublicJsonFiles(): VitePlugin {
       const localesDir = resolve("./locales");
       const outputDir = resolve(options.dir || "dist");
 
-      minifyJsonFiles(assetsDir, outputDir);
-      minifyJsonFiles(localesDir, join(outputDir, "locales"));
+      const manifest: Record<string, string> = {};
+      minifyJsonFiles(assetsDir, outputDir, manifest, "");
+      minifyJsonFiles(localesDir, join(outputDir, "locales"), manifest, "/locales");
+      writeFileSync(join(outputDir, "manifest.json"), JSON.stringify({ manifest }));
 
       logger.info(cyan("JSON minification complete."));
     },

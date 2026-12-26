@@ -373,14 +373,22 @@ describe("AssetManager", () => {
 });
 
 describe("Cache-busted loader", () => {
-  it("preserves inlined image data containing double slashes", () => {
-    const url = "data:image/png;base64,AA//BB==";
-    const image = { url } as Phaser.Loader.File;
+  it.each([
+    ["images//sky.png", "images/sky.png?t=abc123"],
+    ["./locales/en/menu.json", "./locales/en/menu.json?t=def456"],
+    ["/images/sky.png", "/images/sky.png?t=abc123"],
+    ["images/sky.png?t=abc123", "images/sky.png?t=abc123"],
+    ["/assets/title-123.png", "/assets/title-123.png"],
+    ["https://example.org/assets/title.png", "https://example.org/assets/title.png"],
+    ["//example.org/sky.png", "//example.org/sky.png"],
+    ["data:image/png;base64,AA//BB==", "data:image/png;base64,AA//BB=="],
+  ])("applies resource versions only to matching local paths (%s)", (url, expected) => {
+    const file = { url } as Phaser.Loader.File;
     const addFile = vi.spyOn(Phaser.Loader.LoaderPlugin.prototype, "addFile").mockImplementation(() => {});
-    initializeManifest({});
+    initializeManifest({ "/images/sky.png": "abc123", "/locales/en/menu.json": "def456" });
     try {
-      CacheBustedLoaderPlugin.prototype.addFile.call({} as CacheBustedLoaderPlugin, image);
-      expect(image.url).toBe(url);
+      CacheBustedLoaderPlugin.prototype.addFile.call({} as CacheBustedLoaderPlugin, file);
+      expect(file.url).toBe(expected);
     } finally {
       initializeManifest();
       addFile.mockRestore();

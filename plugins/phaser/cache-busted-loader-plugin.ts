@@ -14,11 +14,9 @@ export class CacheBustedLoaderPlugin extends Phaser.Loader.LoaderPlugin {
     }
 
     for (const item of files) {
-      if (typeof item.url !== "string" || item.url.startsWith("data:")) {
-        continue;
+      if (typeof item.url === "string") {
+        item.url = getCachedUrl(item.url);
       }
-
-      item.url = getCachedUrl(item.url.replace(/\/\//g, "/"));
     }
 
     super.addFile(files);

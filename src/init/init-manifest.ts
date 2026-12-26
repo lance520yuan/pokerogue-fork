@@ -1,10 +1,15 @@
 import { initializeManifest } from "#app/global-manifest";
 
-try {
-  const manifest = await fetch("/manifest.json").then(r => r.json());
-  initializeManifest(manifest["manifest"]);
-} catch (err) {
-  // Manifest not found (likely local build or path error on live)
-  // TODO: Do we want actual error handling here?
-  console.log("Manifest not found:", err);
+// The development server serves the source assets directly, without a build manifest.
+if (import.meta.env.PROD) {
+  try {
+    const response = await fetch("./manifest.json", { cache: "no-cache" });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const { manifest } = await response.json();
+    initializeManifest(manifest);
+  } catch (err) {
+    console.warn("Could not load resource versions. Using unversioned URLs.", err);
+  }
 }

@@ -14,7 +14,7 @@ export class CacheBustedLoaderPlugin extends Phaser.Loader.LoaderPlugin {
     }
 
     for (const item of files) {
-      if (typeof item.url !== "string") {
+      if (typeof item.url !== "string" || item.url.startsWith("data:")) {
         continue;
       }
 

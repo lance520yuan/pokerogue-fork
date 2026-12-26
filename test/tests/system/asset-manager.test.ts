@@ -6,6 +6,8 @@
  */
 
 import { AssetManager, type AssetStore } from "#app/asset-manager";
+import { initializeManifest } from "#app/global-manifest";
+import { CacheBustedLoaderPlugin } from "#plugins/cache-busted-loader-plugin";
 import type { AnimSpec, AssetRequest } from "#types/asset-set";
 import Phaser from "phaser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -367,5 +369,21 @@ describe("AssetManager", () => {
       expect(store.audio.has("same")).toBe(true);
       expect(store.textures.has("same")).toBe(false);
     });
+  });
+});
+
+describe("Cache-busted loader", () => {
+  it("preserves inlined image data containing double slashes", () => {
+    const url = "data:image/png;base64,AA//BB==";
+    const image = { url } as Phaser.Loader.File;
+    const addFile = vi.spyOn(Phaser.Loader.LoaderPlugin.prototype, "addFile").mockImplementation(() => {});
+    initializeManifest({});
+    try {
+      CacheBustedLoaderPlugin.prototype.addFile.call({} as CacheBustedLoaderPlugin, image);
+      expect(image.url).toBe(url);
+    } finally {
+      initializeManifest();
+      addFile.mockRestore();
+    }
   });
 });

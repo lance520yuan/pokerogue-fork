@@ -2,7 +2,7 @@ import { applyOnLoseAbAttrs, applyPostFormChangeAbAttrs } from "#abilities/apply
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { getPokemonNameWithAffix } from "#app/messages";
-import { getSpeciesFormChangeMessage } from "#data/form-change-triggers";
+import { getSpeciesFormChangeMessage, SpeciesFormChangeManualTrigger } from "#data/form-change-triggers";
 import type { SpeciesFormChange } from "#data/pokemon-forms";
 import { isTwoStageStoryBoss } from "#data/story-routes";
 import { getTypeRgb } from "#data/type";
@@ -225,6 +225,7 @@ export class QuietFormChangePhase extends BattlePhase {
       && pokemon instanceof EnemyPokemon
       && isTwoStageStoryBoss(pokemon.species.speciesId)
       && pokemon.storyBossPhase > 0
+      && this.formChange.trigger instanceof SpeciesFormChangeManualTrigger
     ) {
       globalScene.restoreStoryBossPhase(pokemon);
     }

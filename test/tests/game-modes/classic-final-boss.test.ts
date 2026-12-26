@@ -1,4 +1,6 @@
 import { GameMode } from "#app/game-mode";
+import { speciesDataRegistry } from "#app/global-species-data-registry";
+import { SpeciesFormChangeAbilityTrigger } from "#data/form-change-triggers";
 import { storyRoutes } from "#data/story-routes";
 import { AbilityId } from "#enums/ability-id";
 import { BiomeId } from "#enums/biome-id";
@@ -7,6 +9,7 @@ import { MoveId } from "#enums/move-id";
 import { SpeciesId } from "#enums/species-id";
 import { StatusEffect } from "#enums/status-effect";
 import { TurnHeldItemTransferModifier } from "#modifiers/modifier";
+import { QuietFormChangePhase } from "#phases/quiet-form-change-phase";
 import { GameManager } from "#test/framework/game-manager";
 import Phaser from "phaser";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -93,6 +96,20 @@ describe("Final Boss", () => {
       }
     }
     expect(boss).toHaveFullHp();
+  });
+
+  it("does not refill Zygarde again for an ability-driven form change", async () => {
+    vi.spyOn(GameMode.prototype, "getStoryRoute").mockReturnValue(storyRoutes[7]);
+    await game.runToFinalBossEncounter([SpeciesId.KYUREM], GameModes.CLASSIC);
+    const zygarde = game.field.getEnemyPokemon();
+    zygarde.storyBossPhase = 1;
+    const abilityChange = speciesDataRegistry
+      .getFormChanges(SpeciesId.ZYGARDE)
+      .find(change => change.findTrigger(SpeciesFormChangeAbilityTrigger))!;
+    const restore = vi.spyOn(game.scene, "restoreStoryBossPhase");
+    vi.spyOn(game.scene.phaseManager, "shiftPhase").mockImplementation(() => {});
+    new QuietFormChangePhase(zygarde, abilityChange).end();
+    expect(restore).not.toHaveBeenCalled();
   });
 
   it("takes Mewtwo through ordinary, Mega X, then Mega Y", async () => {

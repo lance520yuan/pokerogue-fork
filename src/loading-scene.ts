@@ -7,7 +7,7 @@ import { GachaType } from "#enums/gacha-types";
 import { getBiomeAssetRequests } from "#field/arena";
 import { initializeGame } from "#init/init";
 import { CacheBustedLoaderPlugin } from "#plugins/cache-busted-loader-plugin";
-import { addTitleMark } from "#ui/title-screen";
+import { addTitleMark, preloadTitlePortraits } from "#ui/title-screen";
 import { getWindowVariantSuffix, WindowVariant } from "#ui/ui-theme";
 import { hasAllLocalizedSprites, localPing } from "#utils/common";
 import { getEnumValues } from "#utils/enums";
@@ -32,7 +32,9 @@ export class LoadingScene extends SceneBase {
     // I'm 99.9% sure the order doesn't matter here,
     // so we should organize these based on type more strongly
     // Load menu images
+    preloadTitlePortraits(this);
     this.loadImage("loading_bg", "arenas")
+      .loadImage("title-sky", "arenas", "end_bg.png")
       .loadAtlas("bg", "ui")
       .loadAtlas("prompt", "ui")
       .loadImage("candy", "ui")

@@ -1,10 +1,35 @@
 import { GAME_TITLE, isBeta, isDev } from "#constants/app-constants";
+import type { StoryRoute } from "#data/story-routes";
 import { version } from "#package.json";
 import type Phaser from "phaser";
 
 export const TITLE_INSET = 16;
 export const TITLE_BUTTON_WIDTH = 100;
 const INK = 0x14152c;
+
+// Back to front. Anchor each portrait at its crown so the login prompt clears the front row.
+const TITLE_CAST = [
+  { hero: "iris", x: 237, y: 5, height: 118 },
+  { hero: "hilda", x: 186, y: 6, height: 131 },
+  { hero: "may", x: 287, y: 8, height: 132 },
+  { hero: "gloria", x: 302, y: 49, height: 149 },
+  { hero: "rosa", x: 259, y: 40, height: 147 },
+  { hero: "chloe", x: 207, y: 42, height: 146 },
+  { hero: "liko", x: 164, y: 46, height: 148 },
+  { hero: "dawn", x: 181, y: 78, height: 178 },
+  { hero: "lillie", x: 280, y: 74, height: 174 },
+  { hero: "serena", x: 232, y: 67, height: 210 },
+] satisfies { hero: StoryRoute["hero"]; x: number; y: number; height: number }[];
+
+export function preloadTitlePortraits(scene: Phaser.Scene): void {
+  for (const { hero } of TITLE_CAST) {
+    const url =
+      hero === "liko" || hero === "chloe"
+        ? new URL(`../../story-art/portraits/${hero}_anime.png`, import.meta.url)
+        : new URL(`../../story-art/portraits/${hero}_masters.png`, import.meta.url);
+    scene.load.image(`title-${hero}`, url.pathname);
+  }
+}
 
 /** Draw the same wordmark in the loader and in the game's 320 × 180 UI. */
 export function addTitleMark(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container {
@@ -38,21 +63,35 @@ export function addTitleMark(scene: Phaser.Scene, x: number, y: number): Phaser.
   return mark.add([word, stamp]).setSize(word.displayWidth + 25, 26);
 }
 
-/** Reuse the game's two illustrations, leaving the right side clear of controls. */
-export function addTitleBackdrop(scene: Phaser.Scene, login = false): Phaser.GameObjects.Container {
-  const art = scene.add.image(0, 0, "end_m").setName("title-art").setOrigin(0).setScale(0.5);
-  const shade = scene.make
+/** Keep the cast clear of the menu and leave the sky visible behind account forms. */
+export function addTitleBackdrop(
+  scene: Phaser.Scene,
+  screen: "menu" | "login" | "form" = "menu",
+): Phaser.GameObjects.Container {
+  const sky = scene.add.image(320, 0, "title-sky").setOrigin(0).setScale(-1, 1);
+  const horizon = scene.make
     .graphics({ add: false })
     .fillStyle(INK)
-    .fillRect(0, 0, 86, 180)
+    .fillRect(0, 0, 105, 180)
     .fillGradientStyle(INK, INK, INK, INK, 1, 0, 1, 0)
-    .fillRect(86, 0, 107, 180)
-    .fillGradientStyle(INK, INK, INK, INK, 0, 0, 0.95, 0.95)
-    .fillRect(0, 127, 320, 53);
-  if (login) {
-    shade.fillStyle(INK, 0.9).fillRect(0, 132, 320, 48);
-    return scene.add.container(0, 0).add([art, shade]);
+    .fillRect(105, 0, 80, 180);
+  const backdrop = scene.add.container(0, 0).add([sky, horizon]);
+  if (screen === "form") {
+    horizon.fillStyle(INK, 0.6).fillRect(0, 0, 320, 180);
+  } else {
+    for (const { hero, x, y, height } of TITLE_CAST) {
+      const portrait = scene.add.image(x, y, `title-${hero}`).setOrigin(0.5, 0);
+      backdrop.add(portrait.setScale(height / portrait.height));
+    }
   }
+
+  const shade = scene.make.graphics({ add: false }).fillGradientStyle(INK, INK, INK, INK, 0, 0, 1, 1);
+  backdrop.add(shade);
+  if (screen !== "menu") {
+    shade.fillRect(0, 122, 320, 23).fillStyle(INK).fillRect(0, 145, 320, 35);
+    return backdrop;
+  }
+  shade.fillRect(0, 126, 320, 54);
   const build = scene.add
     .text(307, 168, `v${version}${isBeta || isDev ? " (Beta)" : ""}`, {
       fontFamily: "emerald",
@@ -62,7 +101,7 @@ export function addTitleBackdrop(scene: Phaser.Scene, login = false): Phaser.Gam
     .setScale(1 / 6)
     .setOrigin(1, 0.5)
     .setShadow(3, 4, "#14152c");
-  return scene.add.container(0, 0).add([art, shade, build]);
+  return backdrop.add(build);
 }
 
 /** A bright leading edge keeps the selection visible even with the cursor over a button. */

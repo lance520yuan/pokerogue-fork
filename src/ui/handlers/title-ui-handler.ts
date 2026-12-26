@@ -30,9 +30,6 @@ export class TitleUiHandler extends OptionSelectUiHandler {
 
   /** Respect the privacy setting even when it changes in the menu overlay. */
   private updateProfile(): void {
-    this.titleContainer
-      .getByName<Phaser.GameObjects.Image>("title-art")
-      .setTexture(settings.isPlayerFemale ? "end_f" : "end_m");
     const username = settings.display.hideUsername
       ? i18next.t(settings.isPlayerFemale ? "trainerNames:playerF" : "trainerNames:playerM")
       : (loggedInUser?.username ?? i18next.t("common:guest"));

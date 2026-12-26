@@ -64,7 +64,7 @@ export abstract class LoginRegisterInfoContainerUiHandler extends FormModalUiHan
   public override setup(): void {
     super.setup();
     this.buildInfoContainer();
-    this.backdrop = addTitleBackdrop(globalScene, true)
+    this.backdrop = addTitleBackdrop(globalScene, this.inputs.length > 0 ? "form" : "login")
       .setPosition(0, -globalScene.scaledCanvas.height)
       .setVisible(false);
     // Keep the login prompt and OAuth errors in the existing message layer.

@@ -1,0 +1,92 @@
+--- a/selfhost/backend/server.py
++++ b/selfhost/backend/server.py
+@@ -5,4 +5,5 @@
+   - GET  /health
+   - GET  /game/titlestats
++  - POST /coop/{state,create,join,ready,action,leave} (authenticated JSON)
+   - GET  /daily/seed
+   - POST /account/register          (form-urlencoded: username, password)
+@@ -66,4 +67,6 @@
+ from typing import Any
+
++import duo_rooms
++
+ LOG = logging.getLogger("pokerogue.backend")
+
+@@ -304,4 +307,5 @@
+                 "INSERT OR IGNORE INTO settings (key, value) VALUES ('registration_enabled', '1')"
+             )
++            duo_rooms.initialize(conn)
+
+     @staticmethod
+@@ -473,4 +477,5 @@
+             "googleId": account.google_id,
+             "hasAdminRole": account.has_admin_role,
++            "supportsDuo": True,
+         }
+
+@@ -1070,4 +1075,5 @@
+         self.store = store
+         self.admin_limiter = LoginRateLimiter()
++        self.coop_limiter = LoginRateLimiter(max_failures=12, window_s=60)
+         self.admin_html_path = Path(__file__).resolve().parent / "admin.html"
+         super().__init__(server_address, PokerogueRequestHandler)
+@@ -1650,4 +1656,33 @@
+         self._send_text(HTTPStatus.NOT_FOUND, "not found")
+
++    def _handle_coop(self, operation: str) -> None:
++        if parse_optional_int(self.headers.get("Content-Length")) > 2048:
++            self.close_connection = True
++            self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "invalid_payload"})
++            return
++        payload = self._read_json_dict()
++        if payload is None:
++            return
++        account, _ = self._require_account()
++        if account is None:
++            return
++        assert isinstance(self.server, PokerogueHTTPServer)
++        limiter = self.server.coop_limiter
++        key = str(account.id)
++        if operation == "join" and limiter.is_blocked(key):
++            self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "rate_limited"})
++            return
++        try:
++            with self.store._connect() as conn:
++                room = duo_rooms.dispatch(conn, account, operation, payload)
++        except duo_rooms.RoomError as exc:
++            if operation == "join" and str(exc) != "already_in_room":
++                limiter.record_failure(key)
++            self._send_json(exc.status, {"error": str(exc)})
++            return
++        if operation == "join":
++            limiter.clear(key)
++        self._send_json(HTTPStatus.OK, {"room": room})
++
+     def _handle_post(self) -> None:
+         raw_path, qs = self._raw_path_and_query()
+@@ -1656,4 +1691,8 @@
+
+         path = self._normalized_game_path(raw_path)
++
++        if path.startswith("/coop/"):
++            self._handle_coop(path.removeprefix("/coop/"))
++            return
+
+         if path == "/account/register":
+--- a/selfhost/backend/test_server.py
++++ b/selfhost/backend/test_server.py
+@@ -158,4 +158,5 @@
+         self.assertEqual(info["lastSessionSlot"], -1)
+         self.assertFalse(info["hasAdminRole"])
++        self.assertTrue(info["supportsDuo"])
+
+         # 7. Brand new user has 404 system save & "save does not exist" session save
+--- a/selfhost/deploy.sh
++++ b/selfhost/deploy.sh
+@@ -27,4 +27,4 @@
+
+ echo "[2/3] Deploying backend to ${REMOTE_HOST}..."
+-scp "${REPO_ROOT}/selfhost/backend/server.py" "${REPO_ROOT}/selfhost/backend/admin.html" "${REMOTE_HOST}:/opt/pokerogue/backend/"
++scp "${REPO_ROOT}/selfhost/backend/"{duo_battle.py,duo_rooms.py,server.py,admin.html} "${REMOTE_HOST}:/opt/pokerogue/backend/"
+ ssh "${REMOTE_HOST}" 'chmod 755 /opt/pokerogue/backend/server.py && chmod 644 /opt/pokerogue/backend/admin.html && sudo systemctl restart pokerogue-backend.service && sleep 1 && curl -fsS http://127.0.0.1:8001/health && echo ""'

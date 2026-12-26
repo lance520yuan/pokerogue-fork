@@ -77,7 +77,7 @@ export class TitleUiHandler extends OptionSelectUiHandler {
     const width = Math.max(TITLE_BUTTON_WIDTH, this.optionSelectBg.width);
     this.optionSelectContainer.setPosition(
       TITLE_INSET,
-      -globalScene.scaledCanvas.height + 98 - (count * ROW_HEIGHT) / 2,
+      -globalScene.scaledCanvas.height + (count > 5 ? 104 : 98) - (count * ROW_HEIGHT) / 2,
     );
     this.optionSelectText.setPosition(17, 2);
     this.highlight.setScale(width / TITLE_BUTTON_WIDTH, 1);

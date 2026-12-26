@@ -1,0 +1,610 @@
+/* Keep the game canvas and touch controller inert while a room is open. */
+body:has(#duo[open]),
+html:has(#duo[open]) {
+  touch-action: manipulation;
+}
+
+#duo {
+  --ink: #14152c;
+  --panel: #343553;
+  --paper: #fff2d4;
+  --gold: #ffd077;
+  --mint: #8ef0d3;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: env(safe-area-inset-top) max(env(safe-area-inset-left), env(safe-area-inset-right))
+    env(safe-area-inset-bottom);
+  color: var(--paper);
+  background: var(--ink);
+  border: none;
+  font:
+    clamp(15px, min(2.2vw, 4.2dvh), 26px) / 1.2 emerald,
+    sans-serif;
+  text-align: center;
+  user-select: none;
+  touch-action: manipulation;
+}
+#duo::backdrop {
+  background: #14152c;
+}
+#duo * {
+  box-sizing: border-box;
+}
+#duo :is(h1, h2, p) {
+  margin: 0;
+}
+#duo small {
+  color: #d6daf7;
+  font-size: 0.83em;
+}
+#duo :is(button, input) {
+  color: inherit;
+  border: 0;
+  font: inherit;
+  padding: 0.5em 0.82em;
+  background: var(--panel);
+  cursor: pointer;
+  box-shadow: inset 0 -0.17em #0c102c66;
+  border-radius: 0.24em;
+  min-width: 0;
+  touch-action: manipulation;
+}
+#duo input {
+  user-select: text;
+  border: 2px solid #747697;
+  background: #101229;
+  text-transform: uppercase;
+  text-align: center;
+  width: 9em;
+  font: 600 max(16px, 1em) monospace;
+  cursor: text;
+}
+#duo input::placeholder {
+  color: #c3c7e0;
+  font-weight: 400;
+  font-size: 0.88em;
+}
+#duo button:where(:disabled:not(.starter, .enemy)) {
+  opacity: 0.52;
+  cursor: default;
+}
+#duo button:where(:active:not(:disabled)) {
+  translate: 0 2px;
+}
+#duo :focus-visible {
+  outline: 0.12em solid var(--gold);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  #duo button:where(:hover:not(:disabled)) {
+    filter: brightness(1.18);
+  }
+}
+#duo .hot {
+  background: #df4947;
+  color: white;
+  border-left: 0.22em solid var(--gold);
+}
+#duo .gold {
+  background: var(--gold);
+  color: #211c3d;
+}
+#duo .plain {
+  color: #dddff0;
+  background: none;
+  box-shadow: none;
+  padding-inline: 0.35em;
+}
+#duo .board {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 20em;
+  max-width: min(100%, 80em);
+  margin: auto;
+  background:
+    linear-gradient(#14152c33, #14152c 93%),
+    var(--sky) center / cover;
+  image-rendering: pixelated;
+}
+#duo .mast,
+#duo .lineup,
+#duo .person,
+#duo .actions,
+#duo .join,
+#duo .pick,
+#duo .room-code,
+#duo .status,
+#duo .heroes,
+#duo .rally {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+}
+#duo .mast {
+  padding: 0.45em 0.9em;
+  background: #191b36;
+  border-bottom: 2px solid #444563;
+}
+#duo .mast button {
+  font-size: 0.9em;
+}
+#duo .brand {
+  margin-right: auto;
+  font-size: 1.15em;
+  white-space: nowrap;
+}
+#duo .brand::before {
+  content: "2P";
+  display: inline-block;
+  color: #fff4cc;
+  background: #e94b43;
+  padding: 0.06em 0.21em;
+  transform: rotate(-6deg);
+  margin-right: 0.48em;
+  box-shadow: 0 0.14em #9a3745;
+}
+#duo .progress {
+  color: var(--gold);
+  margin-right: auto;
+}
+#duo .center {
+  margin: auto;
+}
+#duo .entry,
+#duo .break {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 2em;
+  width: min(92%, 45em);
+  margin: auto;
+}
+#duo h1 {
+  font-size: 2.3em;
+  text-shadow: 0 0.09em #a74740;
+}
+#duo h2 {
+  font-size: 1.22em;
+}
+#duo canvas {
+  image-rendering: pixelated;
+  object-fit: contain;
+  min-height: 0;
+}
+#duo .rally canvas {
+  width: 6em;
+  height: 6em;
+}
+#duo .rally canvas:where(:first-child),
+#duo .actor canvas {
+  transform: scaleX(-1);
+}
+#duo .plus {
+  font-size: 2.2em;
+  color: var(--gold);
+}
+#duo .banner p {
+  margin-top: 0.85em;
+  color: var(--gold);
+  font-size: 0.91em;
+}
+#duo .connect,
+#duo .prizes,
+#duo .box {
+  background: #212341f5;
+  padding: 1.1em;
+  display: grid;
+  gap: 0.85em;
+  border: 0.13em solid #62688f;
+  border-radius: 0.5em;
+  box-shadow: 0 0.3em #0e0f25;
+}
+#duo .connect {
+  max-width: 18em;
+  justify-self: center;
+}
+#duo .create {
+  font-size: 1.22em;
+}
+#duo .divider {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  color: #b8bfd9;
+  font-size: 0.8em;
+}
+#duo .divider::before,
+#duo .divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #596080;
+}
+#duo .join input {
+  flex: 1;
+}
+#duo .note,
+#duo .tip {
+  color: #cbd1eb;
+  font-size: 0.81em;
+  line-height: 1.45;
+}
+#duo .lobby {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  width: 94%;
+  margin: auto;
+  gap: 1em;
+}
+#duo .code {
+  color: var(--gold);
+  font: 700 1.5em monospace;
+  letter-spacing: 0.06em;
+  user-select: text;
+}
+#duo .lineup {
+  justify-content: space-between;
+}
+#duo .person {
+  color: #f2f1fd;
+  min-width: 0;
+}
+#duo .person span,
+#duo .hero small {
+  max-width: 8em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#duo .person b,
+#duo .wait {
+  color: var(--mint);
+}
+#duo .mine b {
+  color: var(--gold);
+}
+#duo .starters {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.5em;
+}
+#duo .starter {
+  padding: 0.8em 0.15em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32em;
+  align-items: center;
+  background: linear-gradient(#494d79, #292d50);
+  border: 0.12em solid #6d7298;
+}
+#duo .starter canvas {
+  height: 4.5em;
+  width: 5em;
+  margin-bottom: 0.4em;
+}
+#duo .starter[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: linear-gradient(#a54950, #532a44);
+}
+#duo .pick {
+  justify-content: space-between;
+}
+#duo .ready {
+  min-width: 7em;
+}
+#duo .field {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background-size: 100% 100%;
+  padding: 0.72em 2% 0.5em;
+  gap: 1.5%;
+  min-height: 9em;
+  flex: 1;
+}
+#duo .fighter {
+  display: flex;
+  flex-direction: column;
+  background: none;
+  border: none;
+  box-shadow: none;
+  text-align: center;
+  padding: 0;
+  gap: 0.48em;
+  min-width: 0;
+}
+#duo .stats {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.18em 0.25em;
+  width: 100%;
+  color: white;
+  background: #23243fee;
+  padding: 0.36em 0.55em 0.45em;
+  border: 0.12em solid #a8accf;
+  border-radius: 0.42em;
+  text-align: left;
+}
+#duo .stats b {
+  font-size: 0.95em;
+}
+#duo .stats span {
+  align-self: center;
+  font-size: 0.8em;
+}
+#duo .stats small {
+  grid-column: 1 / -1;
+  color: var(--mint);
+}
+#duo .stats meter {
+  width: 100%;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  height: 0.64em;
+}
+#duo meter::-webkit-meter-bar {
+  border: 0;
+  background: #090d25;
+  height: 0.45em;
+}
+#duo meter::-webkit-meter-optimum-value {
+  background: #61e2b0;
+}
+#duo :where(.enemy) .stats small {
+  color: #ffa998;
+}
+#duo .enemy[aria-pressed="true"] .stats {
+  border-color: var(--gold);
+  background: #5f303e;
+  box-shadow: 0 0 0 2px #582433;
+}
+#duo .enemy[aria-pressed="true"] .stats::after {
+  content: "";
+  position: absolute;
+  bottom: -0.65em;
+  left: calc(50% - 0.5em);
+  border: 0.5em solid transparent;
+  border-top-color: var(--gold);
+  border-bottom: 0;
+}
+#duo .actor {
+  position: relative;
+  flex: 1;
+  width: 100%;
+}
+#duo .actor::before {
+  content: "";
+  background: #17193255;
+  position: absolute;
+  inset: 84% 9% 1%;
+  border-radius: 50%;
+}
+#duo .actor canvas {
+  position: absolute;
+  inset: 0 3% 6%;
+  height: 94%;
+  width: 94%;
+  object-position: center bottom;
+}
+#duo .enemy canvas {
+  transform: none;
+}
+#duo .fainted {
+  opacity: 0.63;
+  filter: grayscale(1);
+}
+#duo .fainted canvas {
+  opacity: 0.35;
+}
+#duo .damage,
+#duo .heal {
+  position: absolute;
+  color: #ffbc99;
+  right: 12%;
+  top: 10%;
+  font-size: 1.6em;
+  text-shadow:
+    2px 2px #371930,
+    -2px -2px #371930;
+  animation: duo-damage 1.35s forwards;
+}
+#duo .heal {
+  color: #8ffac7;
+}
+@keyframes duo-damage {
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 0 -1em;
+  }
+}
+#duo .status {
+  background: #252843;
+  padding: 0.25em 1em;
+  justify-content: space-between;
+}
+#duo .turn {
+  color: var(--mint);
+}
+#duo .target {
+  color: var(--gold);
+}
+#duo .log {
+  font-size: 0.88em;
+  padding-block: 0.32em;
+}
+#duo .commands {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.55em;
+  padding: 0.55em 1em 0.2em;
+  min-height: 4.6em;
+}
+#duo .command {
+  flex: 1;
+  display: grid;
+  gap: 0.2em;
+}
+#duo .attack {
+  background: #ba423f;
+}
+#duo .skill {
+  background: #7557b4;
+}
+#duo .guard {
+  background: #395d9b;
+}
+#duo .aid,
+#duo .cheer {
+  background: #22776b;
+}
+#duo .command small {
+  color: white;
+}
+#duo .tip {
+  padding: 0.2em 0.55em 0.45em;
+}
+#duo .commands .wait {
+  align-self: center;
+}
+#duo .heroes {
+  margin-top: 1.1em;
+}
+#duo .hero {
+  display: grid;
+  gap: 0.3em;
+  justify-items: center;
+}
+#duo .hero canvas {
+  height: 6em;
+  width: 7em;
+}
+#duo .hero:first-child canvas {
+  transform: scaleX(-1);
+}
+#duo .upgrade {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  padding: 0.7em;
+}
+#duo .upgrade b {
+  color: var(--gold);
+  white-space: nowrap;
+}
+#duo .upgrade span {
+  font-size: 0.86em;
+}
+#duo .notice:not(:empty) {
+  background: #9f3844;
+  position: absolute;
+  top: 3.6em;
+  left: 50%;
+  translate: -50%;
+  width: max-content;
+  max-width: 92%;
+  padding: 0.55em 1em;
+  box-shadow: 0 0.18em #371730;
+  border-radius: 0.25em;
+}
+#duo .popup:not(:empty) {
+  position: absolute;
+  inset: 0;
+  background: #090c2299;
+  display: grid;
+  place-items: center;
+}
+#duo .box {
+  width: min(92%, 24em);
+  max-height: 92%;
+  overflow: auto;
+  user-select: text;
+}
+#duo .box h2 {
+  color: var(--gold);
+}
+#duo[aria-busy="true"] .board {
+  pointer-events: none;
+}
+@media (max-aspect-ratio: 6 / 5) {
+  #duo {
+    font-size: clamp(15px, 4.2vw, 22px);
+  }
+  #duo .board {
+    min-height: 36em;
+  }
+  #duo .entry,
+  #duo .break {
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: 1.6em;
+  }
+  #duo .mast {
+    gap: 0.45em;
+    padding-inline: 0.55em;
+  }
+  #duo .mast button {
+    padding-inline: 0.48em;
+  }
+  #duo .progress {
+    font-size: 0.83em;
+  }
+  #duo .lineup {
+    flex-wrap: wrap;
+  }
+  #duo .person {
+    max-width: 48%;
+    font-size: 0.82em;
+    gap: 0.28em;
+  }
+  #duo .person span {
+    max-width: 5.4em;
+  }
+  #duo .room-code {
+    width: 100%;
+  }
+  #duo .pick-hint {
+    font-size: 0.86em;
+  }
+  #duo .starters {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #duo .field {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    padding-block: 0.5em;
+  }
+  #duo .enemy {
+    grid-row: 1;
+  }
+  #duo .commands {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 8em;
+    gap: 0.4em;
+    padding-inline: 0.5em;
+  }
+  #duo .commands .wait,
+  #duo .cheer {
+    grid-column: 1 / -1;
+  }
+  #duo .prizes {
+    width: min(100%, 20em);
+    justify-self: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #duo .actor b {
+    animation: none;
+  }
+}

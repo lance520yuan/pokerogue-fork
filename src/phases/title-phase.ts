@@ -196,6 +196,21 @@ export class TitlePhase extends Phase {
         keepOpen: true,
       },
     );
+    if (!bypassLogin && loggedInUser?.supportsDuo) {
+      options.splice(lastSessionSlot > NO_SAVE_SLOT ? 2 : 1, 0, {
+        label: "双人闯关",
+        keepOpen: true,
+        handler: () => {
+          import("#ui/duo/duo")
+            .then(({ openDuo }) => openDuo())
+            .catch(() => {
+              ui.playError();
+              ui.showText("联机组件加载失败，请刷新后重试。");
+            });
+          return true;
+        },
+      });
+    }
     const config: OptionSelectModeConfig = { options, blockCancelButton: true };
     await ui.setMode(UiMode.TITLE, config);
   }

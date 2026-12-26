@@ -6,6 +6,7 @@ export interface UserInfo {
   discordId: string;
   googleId: string;
   hasAdminRole: boolean;
+  supportsDuo?: boolean;
 }
 
 export interface TitleStatsResponse {
